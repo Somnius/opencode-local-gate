@@ -4,6 +4,7 @@
 #   oc [opencode args...]      open opencode (default model local/strata-qwen4)
 #   oc --native [args...]      open opencode-native (the Rust client) instead
 #   oc --profile NAME [args]   opencode with a config overlay (~/.config/oc/profiles/NAME.json), e.g. lean
+#   oc tty [args]              log out of the desktop and run oc on a text console (asks, then pkexec)
 #   oc --pick [args]           choose skills and MCP servers for the session; -c / -s ID restore the saved choice
 #   oc status                  sessions, gate, running model, VRAM, RAM
 #   oc ask "prompt"           one prompt to the local model, answer on stdout (also: strata-ask; stdin is appended)
@@ -196,6 +197,7 @@ case "${1:-}" in
     if [ "$1" = unload ]; then unload_all && echo "unloaded"; exit; fi
     unload_all; systemctl --user stop oc-gate.service llama-swap.service; echo "stopped"; exit ;;
   gui) exec oc-gui ;;
+  tty) shift; exec "$HOME/.local/lib/oc/oc-tty" "$@" ;;
   log) exec tail -n 40 -F "$STATE/oc.log" "$STATE/oc-gate.log" "$STATE/llama-swap.log" ;;
   -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit ;;
 esac

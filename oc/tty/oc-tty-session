@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Runs on the text console as the user: oc, then what next. Started by oc-tty-root.
+# a login shell's PATH is not here (and .bashrc returns early when not interactive), so set up what oc needs
+export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
+command -v mise >/dev/null && eval "$(mise activate bash 2>/dev/null)" || true
+clear
+echo "oc on a text console. The desktop is closed; the model loads on your first message."
+echo
+oc "$@"
+while true; do
+  echo
+  echo "opencode closed. The model unloads on its own in about a minute."
+  echo "  d  close this console and go to tty1 (the desktop, or the login screen if it was logged out)"
+  echo "  o  open oc again"
+  echo "  s  a shell here"
+  echo "  r  restart the computer"
+  read -r -n1 -p "> " k; echo
+  case "$k" in
+    d) # this console session is not a logind session, so it cannot switch VTs itself: leave a marker and end; the
+       # root side (ExecStopPost) sees it and switches to tty1
+       : > "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/oc-tty-back"
+       echo "Closing this console and switching to tty1. If the desktop was logged out, log in there to start it again."
+       sleep 1; exit 0 ;;
+    o) oc "$@" ;;
+    s) exec bash -l ;;
+    r) systemctl reboot && exit 0; echo "restart was refused here; use Ctrl+Alt+F1 and restart from the login screen" ;;
+  esac
+done

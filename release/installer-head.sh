@@ -86,11 +86,12 @@ fi
 [ $HAVE_STRATA = 0 ] && { STEPS+=(strata); DESC[strata]="Install Strata with its official signed installer (models are downloaded later)"; }
 STEPS+=(core); DESC[core]="Install oc (gate · llama-swap config · systemd user units · strata-ask · profiles · role prompts)"
 if [ $IS_OMARCHY = 1 ]; then
+  STEPS+=(tty); DESC[tty]="oc tty: run oc on a text console with the desktop logged out (installs 2 root-owned scripts; asks for sudo)"
   STEPS+=(widget); DESC[widget]="Omarchy bar widget (local.oc)"
   grep -q '"local.oc"' "$HOME/.config/omarchy/shell.json" 2>/dev/null || { STEPS+=(bar); DESC[bar]="Put the widget on the bar (right side)"; }
 fi
 
-DEFAULT=(); for s in "${STEPS[@]}"; do [ "$s" != strata ] && DEFAULT+=("$s"); done
+DEFAULT=(); for s in "${STEPS[@]}"; do case "$s" in strata|tty) ;; *) DEFAULT+=("$s") ;; esac; done
 echo
 if [ "${1:-}" = --yes ]; then CHOSEN=("${DEFAULT[@]}")
 else
@@ -144,6 +145,9 @@ for s in "${CHOSEN[@]}"; do
     core) OC_NO_WIDGET=1 bash "$SRC/oc/install.sh" || fail "oc install failed"
           D="$HOME/.local/share/opencode-local-gate"; rm -rf "$D"; mkdir -p "$D" && cp -r "$SRC/examples" "$SRC/docs" "$SRC/README.md" "$D/" \
             && ok "examples and docs in $D" ;;
+    tty) command -v kmscon >/dev/null || note "kmscon is not installed: oc tty will use the plain console (sudo pacman -S kmscon for proper fonts)"
+         sudo /usr/bin/install -D -o root -g root -m 755 -t /usr/local/libexec "$SRC/oc/tty/oc-tty-root" "$SRC/oc/tty/oc-tty-session" \
+           && ok "oc tty ready: run it from a terminal on the desktop" || fail "could not install the oc tty root scripts" ;;
     widget) mkdir -p "$HOME/.config/omarchy/plugins" && rm -rf "$HOME/.config/omarchy/plugins/local.oc" \
               && cp -r "$SRC/oc/omarchy-plugin/local.oc" "$HOME/.config/omarchy/plugins/" && ok "widget installed" || fail "widget copy failed" ;;
     bar) omarchy bar put local.oc --section right && ok "on the bar" || note "could not put it on the bar; run: omarchy bar put local.oc --section right" ;;

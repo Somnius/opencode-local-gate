@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# oc tty [oc args]: log out of the desktop and run oc on a text console (tty2), for the most free VRAM and no
+# desktop in the way. Asks first, then pkexec asks for your password; only then is the desktop closed.
+# Back to the desktop afterwards: log in again on the login screen (Ctrl+Alt+F1), or restart the computer.
+set -uo pipefail
+ROOT=/usr/local/libexec/oc-tty-root
+VT="${OC_TTY_VT:-2}"
+dry=""; [ "${1:-}" = --dry-run ] && { dry=1; shift; }
+die() { echo "oc tty: $*" >&2; command -v zenity >/dev/null && [ -n "${WAYLAND_DISPLAY:-}" ] && zenity --error --text="$*" 2>/dev/null; exit 1; }
+
+if ! { [ -x "$ROOT" ] && [ "$(stat -c %u "$ROOT")" = 0 ]; }; then
+  [ -n "$dry" ] && echo "note: root helper not installed yet (oc/tty/install-root.sh)" || die "the root helper is not installed: run oc/tty/install-root.sh once"
+fi
+[ -n "${WAYLAND_DISPLAY:-}" ] || die "run this from the desktop (it logs the desktop out)"
+command -v uwsm >/dev/null || die "uwsm not found: this needs an Omarchy/uwsm session"
+command -v zenity >/dev/null || die "zenity is needed for the warning dialog"
+nsess="$(oc status --json 2>/dev/null | python3 -c 'import sys,json; print(json.load(sys.stdin).get("sessions") or 0)' 2>/dev/null || echo 0)"
+
+apps="$(hyprctl clients -j 2>/dev/null | python3 -c 'import sys,json
+seen=[]
+for c in json.load(sys.stdin):
+    n=c.get("class") or c.get("initialClass") or "?"
+    if n not in seen: seen.append(n)
+print("\n".join("  • "+n for n in seen) or "  (none)")' 2>/dev/null)"
+
+msg="This closes the whole desktop and runs opencode on a text console (tty$VT).
+
+Every window and desktop app is closed and unloaded from memory. Anything not saved is lost:
+$apps
+$([ "$nsess" -gt 0 ] && echo "
+$nsess open oc window(s) will be closed too; a task they are running stops.")
+
+What keeps running: the oc services and the local model.
+To get the desktop back later: press Ctrl+Alt+F1 and log in on the login screen (Hyprland and your apps start again), or restart the computer.
+
+Next, the system will ask for your password (pkexec) to open the console session."
+[ -n "$dry" ] && { echo "$msg"; echo; echo "dry run: would run: pkexec $ROOT $VT $PWD $*  then: uwsm stop"; exit 0; }
+zenity --question --title="oc: switch to a text console" --width=560 --ok-label="Close the desktop" --cancel-label="Cancel" \
+  --default-cancel --text="$msg" 2>/dev/null || { echo "cancelled"; exit 0; }
+
+pkexec "$ROOT" "$VT" "$PWD" "$@" || die "not authorised, or the console session failed to start; nothing was closed"
+exec uwsm stop   # the Omarchy logout: stops Hyprland and every app in the session cleanly

@@ -9,6 +9,7 @@ install -m 644 "$here/oc-gate.py" ~/.local/lib/oc/oc-gate.py
 install -m 755 "$here/strata-serve" ~/.local/lib/oc/strata-serve
 install -m 755 "$here/oc-ask.py" ~/.local/lib/oc/oc-ask.py
 install -m 755 "$here/oc-pick.py" ~/.local/lib/oc/oc-pick.py
+install -m 755 "$here/tty/oc-tty" ~/.local/lib/oc/oc-tty   # oc tty; its root part: tty/install-root.sh (once)
 mkdir -p ~/.config/oc/profiles && install -m 644 "$here"/profiles/*.json ~/.config/oc/profiles/
 # role prompts for oc --pick; existing ones are kept, so your edits survive a reinstall
 mkdir -p ~/.config/oc/prompts && for f in "$here"/profiles/prompts/*.md; do [ -e ~/.config/oc/prompts/"$(basename "$f")" ] || install -m 644 "$f" ~/.config/oc/prompts/; done

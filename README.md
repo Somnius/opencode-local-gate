@@ -49,6 +49,7 @@ which is the whole reason this exists.
 | `oc unload`, `oc stop` | Unload now, or also stop the services. Both ask if sessions are open. |
 | `oc log` | Follow the logs. |
 | `oc gui` | A small zenity window with the same actions, for desktops without the widget. |
+| `oc tty` | Logs out of the desktop and runs oc on a text console. See below. Omarchy only for now. |
 
 On Omarchy there's also a bar widget that shows the loaded model and has the same buttons.
 
@@ -70,6 +71,28 @@ environment block on top.
 The prompts are plain Markdown in `~/.config/oc/prompts/` (the installer copies them from `oc/profiles/prompts/`).
 Edit them there, or drop a new `name.md` in that folder and it shows up as a new role. Reinstalling never
 overwrites the ones you edited.
+
+### oc tty: no desktop at all
+
+For when you want every bit of VRAM and nothing else on screen. `oc tty` (run from a terminal on the desktop):
+
+1. Shows a warning with the apps that will be closed. Cancel is the default.
+2. Asks for your password (pkexec).
+3. Starts a console session on tty2 and checks it is really running there. Only then does it log the desktop out
+   (`uwsm stop`, the same as Omarchy's logout). If anything fails before that point, nothing is closed.
+4. The console is kmscon when it's installed: your monospace Nerd Font, full
+   colour, so opencode looks like it does in a terminal. Without kmscon it falls back to the plain console, where the
+   box lines and icons break.
+5. When you quit opencode you get a small menu: `d` closes the console and switches to tty1 (the login screen; log
+   in and Hyprland starts again with your apps), `o` opens oc again, `s` gives a shell, `r` restarts.
+
+The oc services and the loaded model keep running across the logout (it needs user lingering, which Omarchy has on).
+The desktop holds about 1.5 GB of VRAM on my machine; that is what you get back.
+
+Two root-owned scripts make this work (`oc/tty/oc-tty-root`, `oc/tty/oc-tty-session` in `/usr/local/libexec`). The
+installer offers them as an opt-in step, or run `oc/tty/install-root.sh`. Tested here: the console round trip with the
+desktop kept running (tty2 opens, `d` comes back to a drawn desktop). The full logout run is new, so try it once when
+you have nothing open that you care about.
 
 ## Numbers from my machine
 

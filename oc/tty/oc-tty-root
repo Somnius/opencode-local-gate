@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Root side of oc tty (installed root-owned in /usr/local/libexec, run only through pkexec).
+# Starts oc-tty-session as the calling user on a text console, makes sure it is alive there, then switches to it.
+# Exit 0 only when the console session is running: the caller logs the desktop out only then.
+set -euo pipefail
+SESSION=/usr/local/libexec/oc-tty-session
+fail() { echo "oc-tty-root: $*" >&2; exit 1; }
+[ "$(id -u)" = 0 ] || fail "run through pkexec"
+# --after UID VT: run by systemd (ExecStopPost, as root) when the console session ends. If the user chose "back to
+# the desktop" (d), the session left a marker: switch to tty1 (desktop or login screen). Then give the VT its
+# login prompt back.
+# --watch UID VT -- KMSCON ARGS: the unit's main process (as root). kmscon starts the session again whenever it
+# ends, so it never exits by itself: run it, and when the user chose "back to the desktop" (the marker), stop it.
+case "${1:-}" in --watch|--after) [ -z "${PKEXEC_UID:-}" ] || fail "--watch/--after are for systemd only" ;; esac
+if [ "${1:-}" = --watch ]; then
+  [[ "${2:-}" =~ ^[0-9]+$ ]] && [[ "${3:-}" =~ ^[2-6]$ ]] && [ "${4:-}" = -- ] || fail "--watch UID VT -- CMD"
+  m="/run/user/$2/oc-tty-back"; shift 4
+  rm -f -- "$m"
+  "$@" & k=$!
+  while kill -0 "$k" 2>/dev/null; do
+    if [ -e "$m" ]; then
+      kill "$k" 2>/dev/null   # SIGTERM: kmscon gives the VT back properly; a SIGKILL leaves it black
+      for _ in $(seq 20); do kill -0 "$k" 2>/dev/null || break; sleep 0.25; done
+      kill -9 "$k" 2>/dev/null || true
+      break
+    fi
+    sleep 0.5
+  done
+  wait "$k" 2>/dev/null || true
+  exit 0
+fi
+if [ "${1:-}" = --after ]; then
+  [[ "${2:-}" =~ ^[0-9]+$ ]] && [[ "${3:-}" =~ ^[2-6]$ ]] || fail "--after UID VT"
+  m="/run/user/$2/oc-tty-back"
+  if [ -e "$m" ]; then
+    rm -f -- "$m"
+    # logind does the switch (it also resets the VT if it was left in graphics mode); chvt as a fallback
+    busctl call org.freedesktop.login1 /org/freedesktop/login1/seat/seat0 org.freedesktop.login1.Seat SwitchTo u 1 \
+      || timeout 5 chvt 1 || true
+    # if the desktop is still running there, Hyprland shows a blank screen until something changes: wake it and
+    # nudge the cursor by one pixel and back so it draws a frame (as moving the mouse would)
+    sleep 1
+    IFS=: read -r u _ < <(getent passwd "$2") || true
+    sig="$(ls -t "/run/user/$2/hypr" 2>/dev/null | head -n1)"
+    if [ -n "${u:-}" ] && [ -n "$sig" ]; then
+      runuser -u "$u" -- env XDG_RUNTIME_DIR="/run/user/$2" HYPRLAND_INSTANCE_SIGNATURE="$sig" sh -c '
+        hyprctl dispatch "hl.dsp.dpms({action=\"on\"})" >/dev/null 2>&1
+        p=$(hyprctl cursorpos 2>/dev/null) || exit 0; x=${p%%,*}; y=${p##*, }
+        hyprctl dispatch "hl.dsp.cursor.move({x=$((x+1)),y=$y})" >/dev/null 2>&1
+        hyprctl dispatch "hl.dsp.cursor.move({x=$x,y=$y})" >/dev/null 2>&1' || true
+    fi
+  fi
+  systemctl --no-block start "autovt@tty$3.service" || true
+  exit 0
+fi
+[[ "${PKEXEC_UID:-}" =~ ^[0-9]+$ ]] && [ "$PKEXEC_UID" -ge 1000 ] || fail "bad caller uid"
+[ $# -ge 2 ] || fail "usage: VT DIR [oc args]"
+vt="$1"; dir="$2"; shift 2
+[[ "$vt" =~ ^[2-6]$ ]] || fail "vt must be 2-6"
+IFS=: read -r user _ _ _ _ home _ < <(getent passwd "$PKEXEC_UID") || fail "no passwd entry for uid $PKEXEC_UID"
+[ -n "$user" ] && [ -d "$home" ] || fail "no user/home for uid $PKEXEC_UID"
+[ "$(stat -c '%u %a' "$SESSION")" = "0 755" ] || fail "$SESSION must be root-owned, mode 755"
+# working folder: a real folder (no symlink, no % specifiers) owned by the caller, else home
+dir="$(realpath -e -- "$dir" 2>/dev/null || true)"
+if [ -z "$dir" ] || [ ! -d "$dir" ] || [[ "$dir" == *%* ]] || [ "$(stat -c %u -- "$dir")" != "$PKEXEC_UID" ]; then dir="$home"; fi
+unit="oc-tty-$PKEXEC_UID"
+# the VT must be ours: stop its login prompts (getty@ and, on this kind of setup, autovt@ is a full getty copy)
+systemctl stop "$unit.service" "getty@tty$vt.service" "autovt@tty$vt.service" 2>/dev/null || true
+lang="$(. /etc/locale.conf 2>/dev/null; echo "${LANG:-C.UTF-8}")"
+envs=(HOME="$home" USER="$user" LOGNAME="$user" XDG_RUNTIME_DIR="/run/user/$PKEXEC_UID" LANG="$lang"
+      PATH="$home/.local/bin:/usr/local/bin:/usr/bin" COLORTERM=truecolor)
+if command -v kmscon >/dev/null; then
+  # kmscon: a console with real fonts (Nerd Font glyphs) and full colour, no window manager. It runs as root for
+  # the VT and the display, and starts the session as the user with runuser.
+  font="${OC_TTY_FONT:-$(runuser -u "$user" -- fc-match -f '%{family[0]}' monospace 2>/dev/null || echo monospace)}"
+  systemd-run --unit="$unit" --collect --description="oc on tty$vt (kmscon)" \
+    -p Conflicts="getty@tty$vt.service autovt@tty$vt.service" -p WorkingDirectory="$dir" \
+    -p ExecStopPost="-/usr/local/libexec/oc-tty-root --after $PKEXEC_UID $vt" \
+    /usr/local/libexec/oc-tty-root --watch "$PKEXEC_UID" "$vt" -- /usr/bin/kmscon --vt="$vt" --switchvt --term=xterm-256color --font-name="$font" --font-size="${OC_TTY_FONT_SIZE:-18}" \
+      --login -- /usr/bin/runuser -u "$user" -- /usr/bin/env -i "${envs[@]}" TERM=xterm-256color "$SESSION" "$@" \
+    >/dev/null 2>&1 || fail "systemd-run failed"
+  mode=kmscon
+else
+  systemd-run --unit="$unit" --collect --description="oc on tty$vt" \
+    -p TTYPath="/dev/tty$vt" -p StandardInput=tty -p StandardOutput=tty -p StandardError=tty \
+    -p TTYReset=yes -p TTYVHangup=yes -p PAMName=login -p User="$user" -p UtmpIdentifier="tty$vt" \
+    -p Conflicts="getty@tty$vt.service autovt@tty$vt.service" \
+    -p WorkingDirectory="$dir" -E TERM=linux -E HOME="$home" -E XDG_RUNTIME_DIR="/run/user/$PKEXEC_UID" \
+    -p ExecStopPost="-/usr/local/libexec/oc-tty-root --after $PKEXEC_UID $vt" \
+    "$SESSION" "$@" >/dev/null 2>&1 || fail "systemd-run failed"
+  mode=console
+fi
+# alive for 3 s and holding the VT, or we give up and leave the desktop alone
+for _ in 1 2 3 4 5 6; do
+  sleep 0.5
+  systemctl is-active --quiet "$unit.service" || fail "console session ended early (journalctl -u $unit)"
+done
+if [ "$mode" = console ]; then
+  pid="$(systemctl show -p MainPID --value "$unit.service")"
+  [ "$pid" != 0 ] && [ "$(readlink "/proc/$pid/fd/0" 2>/dev/null)" = "/dev/tty$vt" ] || fail "console session is not on tty$vt"
+fi
+# kmscon switches to the VT itself; chvt makes sure either way
+chvt "$vt"

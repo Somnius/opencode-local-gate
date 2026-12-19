@@ -92,7 +92,7 @@ a client that disconnects before the first byte, and the one-shot release (`oc a
 a one-shot request, the next session does not wait the idle release, and a one-shot still waits behind a working
 holder.
 
-Real-GPU tests (`oc/tests/test_stack.sh`). They cover:
+Real-GPU tests (`oc/tests/test_stack.sh`): see `RESULTS.md` (oc section) for each run and its numbers. They cover:
 nothing loaded before the first request; two cold requests at once start one engine; a second session waits for the
 first plus the idle release; a model switch never has two models on the GPU; unload returns RAM and VRAM to the
 baseline; two `oc` sessions share one engine and the last exit unloads; `kill -9` of an `oc` does not leave a stale
@@ -128,7 +128,7 @@ idle), so a plain `opencode` with the `local/...` default also works; the model 
 
 ## Bypass
 
-Starting Strata by hand (`strata launch ...`) outside oc puts a second engine on the GPU. Don't run both at once: `oc`
+`scratch/tools/strata_start.sh` still starts Strata alone on port 8080, outside oc. Don't run both at once: `oc`
 will ask to stop it.
 
 ## Bar widget (Omarchy)
