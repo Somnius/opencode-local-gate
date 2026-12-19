@@ -1,0 +1,247 @@
+#!/usr/bin/env bash
+# oc: run opencode against the local model stack, start it only when needed, free it when the last session ends.
+#
+#   oc [opencode args...]      open opencode (default model local/strata-qwen4)
+#   oc --native [args...]      open opencode-native (the Rust client) instead
+#   oc --profile NAME [args]   opencode with a config overlay (~/.config/oc/profiles/NAME.json), e.g. lean
+#   oc --pick [args]           choose skills and MCP servers for the session; -c / -s ID restore the saved choice
+#   oc status                  sessions, gate, running model, VRAM, RAM
+#   oc ask "prompt"           one prompt to the local model, answer on stdout (also: strata-ask; stdin is appended)
+#   oc unload                  unload the running model now (keeps the services)
+#   oc stop                    unload and stop the services (llama-swap, oc-gate)
+#   oc gui                     small zenity window (oc-gui)
+#   oc log                     follow the logs
+#
+# How it fits together:
+#   opencode -> oc-gate :8090 (one session at a time) -> llama-swap :8091 (one model at a time, starts on demand)
+#   -> Strata / llama-server on a port llama-swap picks.
+# Sessions: every running oc holds a shared lock on $STATE/sessions.lock for its whole life. When one exits it tries
+# to take the lock exclusively; only the last one gets it. It then starts a detached reaper that waits until the gate
+# has been idle for the idle-release time and unloads, unless a new oc took the shared lock meanwhile. The kernel
+# drops the lock if oc is killed (-9).
+set -uo pipefail
+
+STATE="$HOME/.local/state/oc"   # fixed: the systemd units log here too
+LOCK="$STATE/sessions.lock"
+GATE="http://127.0.0.1:8090"
+SWAP="http://127.0.0.1:8091"
+OPENCODE="${OC_OPENCODE:-opencode}"
+NATIVE="${OC_NATIVE:-opencode-native}"
+mkdir -p "$STATE"
+
+say() { printf 'oc: %s\n' "$*" >&2; }
+log() { printf '%s %s\n' "$(date '+%F %T')" "$*" >> "$STATE/oc.log"; }
+
+ask() {  # ask "question" -> 0 for yes. Terminal prompt, or zenity when OC_GUI=1. No terminal and no GUI: no.
+  if [ "${OC_GUI:-0}" = 1 ] && command -v zenity >/dev/null; then
+    zenity --question --title=oc --width=420 --timeout=120 --text="$1" 2>/dev/null; return  # unanswered = no
+  fi
+  if [ -t 0 ]; then
+    local a; read -r -p "oc: $1 [y/N] " a; [[ "$a" =~ ^[yY] ]]; return
+  fi
+  return 1
+}
+
+services_up() {
+  systemctl --user start oc-gate.service llama-swap.service || { say "could not start the services (systemctl --user)"; return 1; }
+  local i
+  for i in $(seq 1 50); do
+    curl -sf -m 2 "$SWAP/health" >/dev/null && curl -sf -m 2 "$GATE/gate/status" >/dev/null && return 0
+    sleep 0.2
+  done
+  say "services did not come up; see: oc log"; return 1
+}
+
+running_models() { curl -sf -m 3 "$SWAP/running" 2>/dev/null | python3 -I -c 'import sys,json
+try: d=json.load(sys.stdin)
+except Exception: sys.exit()
+for m in d.get("running",[]): print(m.get("model"), m.get("state",""))' ; }
+
+unload_all() { curl -sf -m 120 -X POST "$SWAP/api/models/unload" >/dev/null 2>&1; }
+
+gate_state() {  # prints busy (request in flight or waiting), recent (used less than idle-release ago) or idle
+  curl -sf -m 3 "$GATE/gate/status" 2>/dev/null | python3 -I -c 'import sys,json
+try: d=json.load(sys.stdin)
+except Exception: print("unknown"); sys.exit()
+idle=d.get("idle_s"); rel=d.get("idle_release_s",20)
+print("busy" if d.get("in_flight") or d.get("waiting") else "recent" if idle is not None and idle < rel else "idle")'
+}
+
+# Runs detached after the last oc exits: wait until the gate has been idle for the idle-release time (so a plain
+# opencode between two turns is not cut off), then unload, unless a new oc session started meanwhile.
+reap() {
+  local i st
+  for i in $(seq 1 90); do
+    exec 8>>"$LOCK"; flock -xn 8 || { log "reap: a new session started; keeping the model"; return; }
+    flock -u 8; exec 8>&-
+    st=$(gate_state)
+    [ "$st" = idle ] && break
+    sleep 2
+  done
+  [ "$st" = idle ] || { log "reap: gate still in use after 3 min (another client); leaving the model to the ttl"; return; }
+  exec 8>>"$LOCK"; flock -xn 8 || { log "reap: a new session started; keeping the model"; return; }
+  if [ -n "$(running_models)" ]; then
+    unload_all && log "last session ended: unloaded" || log "unload failed"
+  fi
+  flock -u 8
+}
+
+# Other things that hold the GPU. Only one model fits, so ask before stopping any of them.
+check_conflicts() {
+  local blocked=0
+  if command -v strata >/dev/null && strata launch --status 2>/dev/null | grep -q 'ready at'; then
+    if ask "A Strata server started by 'strata launch' is running and holds the GPU. Stop it?"; then
+      strata launch --stop >/dev/null 2>&1 && say "stopped the standalone Strata server" && log "stopped standalone strata"
+    else blocked=1; fi
+  fi
+  if command -v lms >/dev/null; then
+    local loaded; loaded=$(lms ps 2>/dev/null | grep -vE '^\s*$|No models|To load|lms load|^(LOADED|IDENTIFIER)' | head -3)
+    if [ -n "$loaded" ]; then
+      if ask "LM Studio has a model loaded (it holds GPU memory). Unload it?"; then
+        lms unload --all >/dev/null 2>&1 && say "unloaded LM Studio models" && log "unloaded lm studio"
+      else blocked=1; fi
+    fi
+  fi
+  # llama-server / strata processes that llama-swap did not start
+  local swap_pid pid ppid comm others=""
+  swap_pid=$(systemctl --user show -p MainPID --value llama-swap.service 2>/dev/null)
+  for pid in $(pgrep -x llama-server; pgrep -x 'strata-host|strata'); do
+    ppid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')
+    [ -n "$ppid" ] || continue                 # gone since pgrep
+    # engine of a Strata server that just stopped: reparented to init or to the systemd --user subreaper
+    if [ "$(ps -o comm= -p "$pid")" = strata-host ] && { [ "$ppid" = 1 ] || [ "$(ps -o comm= -p "$ppid")" = systemd ]; }; then
+      sleep 3; kill -0 "$pid" 2>/dev/null || continue
+    fi
+    comm=$(ps -o comm= -p "$ppid" 2>/dev/null)
+    # Strata's engine runs under its server.py; that server's parent is llama-swap when it is ours
+    [ "$ppid" = "$swap_pid" ] && continue
+    [ "$(ps -o ppid= -p "$ppid" 2>/dev/null | tr -d ' ')" = "$swap_pid" ] && continue
+    [ "$comm" = "strata" ] && continue
+    others="$others $pid"
+  done
+  # Strata servers started by hand (python .../serve/server.py) that are not llama-swap's
+  for pid in $(ps -eo pid=,args= | awk '/serve\/server\.py --engine/ && !/awk/ {print $1}'); do
+    ppid=$(ps -o ppid= -p "$pid" | tr -d ' ')
+    [ "$ppid" = "$swap_pid" ] && continue      # llama-swap's sh -c execs server.py, so its parent is llama-swap
+    case " $others " in *" $pid "*) ;; *) others="$others $pid" ;; esac
+  done
+  if [ -n "$others" ]; then
+    if ask "Other model servers are running outside oc (pids:$others). Stop them?"; then
+      kill $others 2>/dev/null; say "stopping:$others"; log "killed$others"
+      local i; for i in $(seq 1 30); do kill -0 $others 2>/dev/null || break; sleep 0.5; done
+      kill -0 $others 2>/dev/null && say "still running after 15 s:$others (not force-killed)"
+    else blocked=1; fi
+  fi
+  if command -v ollama >/dev/null && ollama ps 2>/dev/null | awk 'NR>1 && NF' | grep -q .; then
+    if ask "Ollama has a model loaded (it holds GPU memory). Unload it?"; then
+      ollama ps 2>/dev/null | awk 'NR>1 && NF {print $1}' | while read -r m; do ollama stop "$m" >/dev/null 2>&1; done
+      say "unloaded Ollama models"; log "unloaded ollama"
+    else blocked=1; fi
+  fi
+  [ $blocked = 0 ] || say "continuing anyway: the model may not fit while those hold the GPU"
+}
+
+finish() {
+  # drop our shared lock, then see whether we were the last session
+  flock -u 9
+  if flock -xn 9; then
+    flock -u 9; exec 9>&-
+    say "last session closed: the model is unloaded once the gate has been idle (45 s by default)"
+    setsid -f "$0" _reap </dev/null >/dev/null 2>&1
+  fi
+}
+
+cmd_status() {
+  local n
+  n=$(lsof -t "$LOCK" 2>/dev/null | sort -u | wc -l)
+  echo "sessions (oc processes holding the lock): $n"
+  echo "services: llama-swap $(systemctl --user is-active llama-swap.service), oc-gate $(systemctl --user is-active oc-gate.service)"
+  local rm; rm=$(running_models); echo "running model: ${rm:-none}"
+  echo "gate: $(curl -sf -m 3 "$GATE/gate/status" 2>/dev/null || echo down)"
+  echo "VRAM used: $(nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader 2>/dev/null)"
+  echo "RAM: $(free -g | awk '/Mem:/{print $3" GB used, "$7" GB available of "$2}')"
+}
+
+cmd_status_json() {  # one line of JSON for the bar widget
+  local n g v
+  n=$(lsof -t "$LOCK" 2>/dev/null | sort -u | wc -l)
+  g=$(curl -sf -m 2 "$GATE/gate/status" 2>/dev/null) || g=null
+  v=$(nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader,nounits 2>/dev/null | head -1)
+  N="$n" G="$g" V="$v" M="$(running_models)" \
+  S1="$(systemctl --user is-active llama-swap.service)" S2="$(systemctl --user is-active oc-gate.service)" \
+  python3 -I -c 'import os,json
+e=os.environ; v=[x.strip() for x in e["V"].split(",")] if e["V"] else []
+mem={l.split()[0]:int(l.split()[1])//1024 for l in open("/proc/meminfo") if l.split()[0] in ("MemTotal:","MemAvailable:")}
+try: g=json.loads(e["G"])
+except Exception: g=None
+mm=(e["M"].split("\n")[0].split()+[None,None])[:2]
+print(json.dumps({"sessions":int(e["N"]),"gate_service":e["S2"]=="active","model":mm[0],"model_state":mm[1],
+ "services":e["S1"]=="active" or e["S2"]=="active","gate":g,
+ "vram_used_mib":int(v[0]) if v else None,"vram_total_mib":int(v[1]) if len(v)>1 else None,
+ "ram_total_mib":mem.get("MemTotal:"),"ram_avail_mib":mem.get("MemAvailable:")}))'
+}
+
+case "${1:-}" in
+  status) if [ "${2:-}" = --json ]; then cmd_status_json; else cmd_status; fi; exit ;;
+  _reap) reap; exit ;;
+  unload|stop)
+    n=$(lsof -t "$LOCK" 2>/dev/null | sort -u | wc -l)
+    if [ "$n" -gt 0 ] || [ "$(gate_state)" = busy ]; then
+      if [ "$1" = unload ]; then w="They lose the model until their next request (it reloads)."
+      else w="Their requests fail until the next oc starts the services again."; fi
+      ask "$n oc session(s) open or a request running. ${1^} anyway? $w" \
+        || { echo "not done"; exit 1; }
+    fi
+    if [ "$1" = unload ]; then unload_all && echo "unloaded"; exit; fi
+    unload_all; systemctl --user stop oc-gate.service llama-swap.service; echo "stopped"; exit ;;
+  gui) exec oc-gui ;;
+  log) exec tail -n 40 -F "$STATE/oc.log" "$STATE/oc-gate.log" "$STATE/llama-swap.log" ;;
+  -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit ;;
+esac
+
+client="$OPENCODE"
+if [ "${1:-}" = "--native" ]; then client="$NATIVE"; shift; fi
+if [ "${1:-}" = ask ]; then client="$HOME/.local/lib/oc/oc-ask.py"; shift; fi
+# --profile NAME (or OC_PROFILE): an opencode config overlay from ~/.config/oc/profiles/NAME.json. opencode then runs
+# with a private server (--standalone), because the background service keeps the config it started with.
+profile="${OC_PROFILE:-}"
+if [ "${1:-}" = --profile ]; then profile="${2:-}"; shift 2 || { say "--profile needs a name"; exit 2; }; fi
+pargs=()
+if [ -n "$profile" ] && [ "$client" != "$HOME/.local/lib/oc/oc-ask.py" ]; then
+  pf="$HOME/.config/oc/profiles/$profile.json"
+  [ -f "$pf" ] || { say "no profile $pf (installed ones: $(ls "$HOME/.config/oc/profiles" 2>/dev/null | sed 's/\.json$//' | tr '\n' ' '))"; exit 2; }
+  export OPENCODE_CONFIG="$pf"
+  if [ "$client" = "$OPENCODE" ]; then pargs=(--standalone); else say "note: $client may not apply the profile (it uses the background service)"; fi
+fi
+
+# --pick (or OC_PICK=1): choose skills and MCP servers for a new session; a resumed session (-c, -s ID) gets its saved
+# choice back without asking. The choice is an opencode config overlay, so it also needs a private server.
+pick=""; pick_id=""; pick_file=""
+if [ "${1:-}" = --pick ]; then pick=1; shift; elif [ "${OC_PICK:-}" = 1 ]; then pick=1; fi
+if [ -n "$pick" ] && [ "$client" = "$OPENCODE" ]; then
+  PICK="$HOME/.local/lib/oc/oc-pick.py"
+  prev=""; for a in "$@"; do
+    case "$prev" in -s|--session) pick_id="$a" ;; esac
+    case "$a" in -c|--continue) pick_id="$("$PICK" last "$PWD" 2>/dev/null)" ;; --session=*) pick_id="${a#--session=}" ;; esac
+    prev="$a"; done
+  pick_file="$STATE/pick-$$.json"
+  if [ -z "$pick_id" ] || ! "$PICK" resume "$pick_id" "$pick_file"; then "$PICK" new "$pick_file" || exit 1; fi
+  export OPENCODE_CONFIG="$pick_file"; pargs=(--standalone); pick_start=$(date +%s%3N)
+elif [ -n "$pick" ]; then say "--pick works only with the opencode TUI/run client"; pick=""; fi
+
+services_up 9>&- || exit 1
+exec 9>>"$LOCK"
+flock -s 9                     # every running oc holds this shared lock (a reaper then keeps the model)
+check_conflicts 9>&-
+trap finish EXIT
+trap 'exit 130' INT TERM HUP
+log "session start pid $$ ($client)"
+"$client" "${pargs[@]}" "$@" 9>&-            # the client must not inherit the lock fd
+rc=$?
+if [ -n "$pick" ]; then
+  if [ -n "$pick_id" ]; then ids="$pick_id"; else ids="$("$PICK" since "$PWD" "$pick_start" 2>/dev/null)"; fi
+  for i in $ids; do "$PICK" save "$i" "$pick_file"; done
+  rm -f "$pick_file"
+fi
+log "session end pid $$ rc $rc"
+exit $rc

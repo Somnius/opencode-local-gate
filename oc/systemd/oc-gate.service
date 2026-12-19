@@ -1,0 +1,16 @@
+[Unit]
+Description=oc-gate: one opencode session at a time in front of llama-swap
+Wants=llama-swap.service
+After=llama-swap.service
+
+[Service]
+Type=simple
+Environment=GATE_LISTEN=127.0.0.1:8090 UPSTREAM=http://127.0.0.1:8091 IDLE_RELEASE=45 MAX_HOLD=1800
+ExecStart=/usr/bin/python3 -I %h/.local/lib/oc/oc-gate.py
+Restart=on-failure
+RestartSec=2
+StandardOutput=append:%h/.local/state/oc/oc-gate.log
+StandardError=inherit
+
+[Install]
+WantedBy=default.target

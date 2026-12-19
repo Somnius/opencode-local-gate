@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Install oc: llama-swap config, oc-gate, systemd user units, oc and oc-gui. Run from this folder.
+# Needs: llama-swap in ~/.local/bin, Strata installed with a run config, python3, curl, flock, systemd --user.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+mkdir -p ~/.local/bin ~/.local/lib/oc ~/.config/llama-swap ~/.config/systemd/user ~/.local/state/oc
+install -m 755 "$here/oc" "$here/oc-gui" ~/.local/bin/
+install -m 644 "$here/oc-gate.py" ~/.local/lib/oc/oc-gate.py
+install -m 755 "$here/strata-serve" ~/.local/lib/oc/strata-serve
+install -m 755 "$here/oc-ask.py" ~/.local/lib/oc/oc-ask.py
+install -m 755 "$here/oc-pick.py" ~/.local/lib/oc/oc-pick.py
+mkdir -p ~/.config/oc/profiles && install -m 644 "$here"/profiles/*.json ~/.config/oc/profiles/
+printf '#!/bin/sh\nexec oc ask "$@"\n' > ~/.local/bin/strata-ask && chmod 755 ~/.local/bin/strata-ask
+[ -f ~/.config/llama-swap/config.yaml ] && cp ~/.config/llama-swap/config.yaml ~/.config/llama-swap/config.yaml.bak-$(date +%s)
+install -m 644 "$here/llama-swap.yaml" ~/.config/llama-swap/config.yaml
+install -m 644 "$here/systemd/llama-swap.service" "$here/systemd/oc-gate.service" ~/.config/systemd/user/
+mkdir -p ~/.local/share/applications && install -m 644 "$here/oc-gui.desktop" ~/.local/share/applications/
+systemctl --user daemon-reload
+systemctl --user try-restart oc-gate.service llama-swap.service   # running ones pick up the new files
+systemctl --user enable oc-gate.service llama-swap.service   # up at login; they hold no model (about 60 MB together)
+[ -f ~/.config/llama-swap/strata-qwen4.json ] || echo "NOTE: copy your Strata run config to ~/.config/llama-swap/strata-qwen4.json (see README)"
+echo "installed. Start with: oc"
+
+# Omarchy only: a bar widget (Quickshell) for oc. Put it on the bar with: omarchy bar put local.oc --section right
+if command -v omarchy >/dev/null && [ -d ~/.config/omarchy ]; then
+  mkdir -p ~/.config/omarchy/plugins && rm -rf ~/.config/omarchy/plugins/local.oc
+  cp -r "$here/omarchy-plugin/local.oc" ~/.config/omarchy/plugins/
+fi

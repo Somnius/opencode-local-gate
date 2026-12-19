@@ -1,0 +1,94 @@
+{
+ "$schema": "https://opencode.ai/config.json",
+ "permissions": [
+  {
+   "action": "skill",
+   "resource": "*",
+   "effect": "deny"
+  },
+  {
+   "action": "skill",
+   "resource": "code-smells",
+   "effect": "allow"
+  },
+  {
+   "action": "skill",
+   "resource": "risk-kiss-plan",
+   "effect": "allow"
+  },
+  {
+   "action": "skill",
+   "resource": "functional-design",
+   "effect": "allow"
+  },
+  {
+   "action": "skill",
+   "resource": "omarchy",
+   "effect": "allow"
+  },
+  {
+   "action": "skill",
+   "resource": "orca-computer-use",
+   "effect": "allow"
+  },
+  {
+   "action": "skill",
+   "resource": "opencode",
+   "effect": "allow"
+  },
+  {
+   "action": "generate_image",
+   "resource": "*",
+   "effect": "deny"
+  },
+  {
+   "action": "generate_video",
+   "resource": "*",
+   "effect": "deny"
+  },
+  {
+   "action": "classify",
+   "resource": "*",
+   "effect": "deny"
+  },
+  {
+   "action": "opencode-spinner_*",
+   "resource": "*",
+   "effect": "deny"
+  },
+  {
+   "action": "jev_*",
+   "resource": "*",
+   "effect": "deny"
+  }
+ ],
+ "agents": {
+  "desktop": {
+   "mode": "primary",
+   "description": "Omarchy desktop work: adds the omarchy skills and GUI control (orca-computer-use).",
+   "permissions": [
+    {
+     "action": "skill",
+     "resource": "omarchy*",
+     "effect": "allow"
+    }
+   ]
+  },
+  "ops": {
+   "mode": "primary",
+   "description": "Container/instance work: adds the opencode-spinner MCP server and its skill.",
+   "permissions": [
+    {
+     "action": "opencode-spinner_*",
+     "resource": "*",
+     "effect": "allow"
+    },
+    {
+     "action": "skill",
+     "resource": "opencode-spinner",
+     "effect": "allow"
+    }
+   ]
+  }
+ }
+}

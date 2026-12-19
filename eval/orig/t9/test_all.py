@@ -1,0 +1,443 @@
+import sys
+sys.path.insert(0, ".")
+from pkg import mod00
+from pkg import mod01
+from pkg import mod02
+from pkg import mod03
+from pkg import mod04
+from pkg import mod05
+from pkg import mod06
+from pkg import mod07
+from pkg import mod08
+from pkg import mod09
+from pkg import mod10
+from pkg import mod11
+from pkg import mod12
+from pkg import mod13
+from pkg import mod14
+from pkg import mod15
+from pkg import mod16
+from pkg import mod17
+from pkg import mod18
+from pkg import mod19
+from pkg import mod20
+from pkg import mod21
+from pkg import mod22
+from pkg import mod23
+from pkg import mod24
+from pkg import mod25
+from pkg import mod26
+from pkg import mod27
+from pkg import mod28
+from pkg import mod29
+from pkg import mod30
+from pkg import mod31
+from pkg import mod32
+from pkg import mod33
+from pkg import mod34
+from pkg import mod35
+from pkg import mod36
+from pkg import mod37
+from pkg import mod38
+from pkg import mod39
+def test_all():
+    assert mod00.f0(11) == 22
+    assert mod00.f1(5) == 10
+    assert mod00.f2(13) == 26
+    assert mod00.f3(2) == 4
+    assert mod00.f4(3) == 6
+    assert mod00.f5(18) == 36
+    assert mod00.f6(4) == 8
+    assert mod00.f7(12) == 24
+    assert mod00.f8(19) == 38
+    assert mod00.f9(2) == 4
+    assert mod01.f0(17) == 51
+    assert mod01.f1(7) == 21
+    assert mod01.f2(2) == 6
+    assert mod01.f3(3) == 9
+    assert mod01.f4(14) == 42
+    assert mod01.f5(14) == 42
+    assert mod01.f6(3) == 9
+    assert mod01.f7(8) == 24
+    assert mod01.f8(3) == 9
+    assert mod01.f9(18) == 54
+    assert mod02.f0(14) == 56
+    assert mod02.f1(2) == 8
+    assert mod02.f2(19) == 76
+    assert mod02.f3(4) == 16
+    assert mod02.f4(8) == 32
+    assert mod02.f5(19) == 76
+    assert mod02.f6(2) == 8
+    assert mod02.f7(19) == 76
+    assert mod02.f8(19) == 76
+    assert mod02.f9(13) == 52
+    assert mod03.f0(2) == 10
+    assert mod03.f1(8) == 40
+    assert mod03.f2(2) == 10
+    assert mod03.f3(18) == 90
+    assert mod03.f4(5) == 25
+    assert mod03.f5(10) == 50
+    assert mod03.f6(14) == 70
+    assert mod03.f7(5) == 25
+    assert mod03.f8(18) == 90
+    assert mod03.f9(4) == 20
+    assert mod04.f0(19) == 114
+    assert mod04.f1(10) == 60
+    assert mod04.f2(18) == 108
+    assert mod04.f3(6) == 36
+    assert mod04.f4(4) == 24
+    assert mod04.f5(19) == 114
+    assert mod04.f6(19) == 114
+    assert mod04.f7(7) == 42
+    assert mod04.f8(12) == 72
+    assert mod04.f9(4) == 24
+    assert mod05.f0(18) == 126
+    assert mod05.f1(3) == 21
+    assert mod05.f2(19) == 133
+    assert mod05.f3(2) == 14
+    assert mod05.f4(20) == 140
+    assert mod05.f5(7) == 49
+    assert mod05.f6(16) == 112
+    assert mod05.f7(18) == 126
+    assert mod05.f8(14) == 98
+    assert mod05.f9(11) == 77
+    assert mod06.f0(15) == 120
+    assert mod06.f1(19) == 152
+    assert mod06.f2(15) == 120
+    assert mod06.f3(12) == 96
+    assert mod06.f4(10) == 80
+    assert mod06.f5(8) == 64
+    assert mod06.f6(6) == 48
+    assert mod06.f7(8) == 64
+    assert mod06.f8(3) == 24
+    assert mod06.f9(19) == 152
+    assert mod07.f0(10) == 90
+    assert mod07.f1(17) == 153
+    assert mod07.f2(16) == 144
+    assert mod07.f3(11) == 99
+    assert mod07.f4(15) == 135
+    assert mod07.f5(10) == 90
+    assert mod07.f6(20) == 180
+    assert mod07.f7(3) == 27
+    assert mod07.f8(4) == 36
+    assert mod07.f9(17) == 153
+    assert mod08.f0(14) == 140
+    assert mod08.f1(6) == 60
+    assert mod08.f2(11) == 110
+    assert mod08.f3(5) == 50
+    assert mod08.f4(16) == 160
+    assert mod08.f5(14) == 140
+    assert mod08.f6(2) == 20
+    assert mod08.f7(3) == 30
+    assert mod08.f8(18) == 180
+    assert mod08.f9(19) == 190
+    assert mod09.f0(11) == 121
+    assert mod09.f1(11) == 121
+    assert mod09.f2(12) == 132
+    assert mod09.f3(20) == 220
+    assert mod09.f4(16) == 176
+    assert mod09.f5(19) == 209
+    assert mod09.f6(15) == 165
+    assert mod09.f7(3) == 33
+    assert mod09.f8(3) == 33
+    assert mod09.f9(9) == 99
+    assert mod10.f0(16) == 192
+    assert mod10.f1(3) == 36
+    assert mod10.f2(2) == 24
+    assert mod10.f3(10) == 120
+    assert mod10.f4(19) == 228
+    assert mod10.f5(15) == 180
+    assert mod10.f6(10) == 120
+    assert mod10.f7(13) == 156
+    assert mod10.f8(12) == 144
+    assert mod10.f9(1) == 12
+    assert mod11.f0(15) == 195
+    assert mod11.f1(12) == 156
+    assert mod11.f2(6) == 78
+    assert mod11.f3(20) == 260
+    assert mod11.f4(4) == 52
+    assert mod11.f5(16) == 208
+    assert mod11.f6(2) == 26
+    assert mod11.f7(7) == 91
+    assert mod11.f8(10) == 130
+    assert mod11.f9(5) == 65
+    assert mod12.f0(8) == 112
+    assert mod12.f1(13) == 182
+    assert mod12.f2(13) == 182
+    assert mod12.f3(16) == 224
+    assert mod12.f4(3) == 42
+    assert mod12.f5(6) == 84
+    assert mod12.f6(15) == 210
+    assert mod12.f7(13) == 182
+    assert mod12.f8(18) == 252
+    assert mod12.f9(9) == 126
+    assert mod13.f0(5) == 75
+    assert mod13.f1(14) == 210
+    assert mod13.f2(18) == 270
+    assert mod13.f3(9) == 135
+    assert mod13.f4(14) == 210
+    assert mod13.f5(12) == 180
+    assert mod13.f6(13) == 195
+    assert mod13.f7(8) == 120
+    assert mod13.f8(5) == 75
+    assert mod13.f9(3) == 45
+    assert mod14.f0(6) == 96
+    assert mod14.f1(5) == 80
+    assert mod14.f2(8) == 128
+    assert mod14.f3(8) == 128
+    assert mod14.f4(1) == 16
+    assert mod14.f5(16) == 256
+    assert mod14.f6(19) == 304
+    assert mod14.f7(6) == 96
+    assert mod14.f8(9) == 144
+    assert mod14.f9(10) == 160
+    assert mod15.f0(1) == 17
+    assert mod15.f1(5) == 85
+    assert mod15.f2(14) == 238
+    assert mod15.f3(18) == 306
+    assert mod15.f4(12) == 204
+    assert mod15.f5(20) == 340
+    assert mod15.f6(19) == 323
+    assert mod15.f7(11) == 187
+    assert mod15.f8(5) == 85
+    assert mod15.f9(17) == 289
+    assert mod16.f0(20) == 360
+    assert mod16.f1(2) == 36
+    assert mod16.f2(15) == 270
+    assert mod16.f3(18) == 324
+    assert mod16.f4(13) == 234
+    assert mod16.f5(13) == 234
+    assert mod16.f6(13) == 234
+    assert mod16.f7(13) == 234
+    assert mod16.f8(4) == 72
+    assert mod16.f9(16) == 288
+    assert mod17.f0(13) == 247
+    assert mod17.f1(2) == 38
+    assert mod17.f2(7) == 133
+    assert mod17.f3(3) == 57
+    assert mod17.f4(7) == 133
+    assert mod17.f5(15) == 285
+    assert mod17.f6(6) == 114
+    assert mod17.f7(4) == 76
+    assert mod17.f8(11) == 209
+    assert mod17.f9(20) == 380
+    assert mod18.f0(2) == 40
+    assert mod18.f1(4) == 80
+    assert mod18.f2(1) == 20
+    assert mod18.f3(19) == 380
+    assert mod18.f4(5) == 100
+    assert mod18.f5(18) == 360
+    assert mod18.f6(4) == 80
+    assert mod18.f7(12) == 240
+    assert mod18.f8(20) == 400
+    assert mod18.f9(1) == 20
+    assert mod19.f0(3) == 63
+    assert mod19.f1(7) == 147
+    assert mod19.f2(20) == 420
+    assert mod19.f3(13) == 273
+    assert mod19.f4(5) == 105
+    assert mod19.f5(9) == 189
+    assert mod19.f6(12) == 252
+    assert mod19.f7(20) == 420
+    assert mod19.f8(12) == 252
+    assert mod19.f9(16) == 336
+    assert mod20.f0(4) == 88
+    assert mod20.f1(4) == 88
+    assert mod20.f2(16) == 352
+    assert mod20.f3(15) == 330
+    assert mod20.f4(16) == 352
+    assert mod20.f5(16) == 352
+    assert mod20.f6(10) == 220
+    assert mod20.f7(3) == 66
+    assert mod20.f8(5) == 110
+    assert mod20.f9(4) == 88
+    assert mod21.f0(11) == 253
+    assert mod21.f1(9) == 207
+    assert mod21.f2(16) == 368
+    assert mod21.f3(6) == 138
+    assert mod21.f4(17) == 391
+    assert mod21.f5(1) == 23
+    assert mod21.f6(7) == 161
+    assert mod21.f7(17) == 391
+    assert mod21.f8(12) == 276
+    assert mod21.f9(5) == 115
+    assert mod22.f0(18) == 432
+    assert mod22.f1(1) == 24
+    assert mod22.f2(17) == 408
+    assert mod22.f3(10) == 240
+    assert mod22.f4(3) == 72
+    assert mod22.f5(9) == 216
+    assert mod22.f6(17) == 408
+    assert mod22.f7(12) == 288
+    assert mod22.f8(6) == 144
+    assert mod22.f9(12) == 288
+    assert mod23.f0(8) == 200
+    assert mod23.f1(18) == 450
+    assert mod23.f2(18) == 450
+    assert mod23.f3(17) == 425
+    assert mod23.f4(11) == 275
+    assert mod23.f5(8) == 200
+    assert mod23.f6(20) == 500
+    assert mod23.f7(7) == 175
+    assert mod23.f8(8) == 200
+    assert mod23.f9(13) == 325
+    assert mod24.f0(8) == 208
+    assert mod24.f1(7) == 182
+    assert mod24.f2(17) == 442
+    assert mod24.f3(16) == 416
+    assert mod24.f4(12) == 312
+    assert mod24.f5(1) == 26
+    assert mod24.f6(1) == 26
+    assert mod24.f7(9) == 234
+    assert mod24.f8(16) == 416
+    assert mod24.f9(9) == 234
+    assert mod25.f0(7) == 189
+    assert mod25.f1(20) == 540
+    assert mod25.f2(12) == 324
+    assert mod25.f3(15) == 405
+    assert mod25.f4(12) == 324
+    assert mod25.f5(12) == 324
+    assert mod25.f6(3) == 81
+    assert mod25.f7(8) == 216
+    assert mod25.f8(4) == 108
+    assert mod25.f9(8) == 216
+    assert mod26.f0(16) == 448
+    assert mod26.f1(7) == 196
+    assert mod26.f2(11) == 308
+    assert mod26.f3(7) == 196
+    assert mod26.f4(16) == 448
+    assert mod26.f5(20) == 560
+    assert mod26.f6(20) == 560
+    assert mod26.f7(1) == 28
+    assert mod26.f8(16) == 448
+    assert mod26.f9(12) == 336
+    assert mod27.f0(3) == 87
+    assert mod27.f1(4) == 116
+    assert mod27.f2(13) == 377
+    assert mod27.f3(7) == 203
+    assert mod27.f4(16) == 464
+    assert mod27.f5(6) == 174
+    assert mod27.f6(14) == 406
+    assert mod27.f7(11) == 319
+    assert mod27.f8(3) == 87
+    assert mod27.f9(13) == 377
+    assert mod28.f0(15) == 450
+    assert mod28.f1(13) == 390
+    assert mod28.f2(3) == 90
+    assert mod28.f3(6) == 180
+    assert mod28.f4(6) == 180
+    assert mod28.f5(5) == 150
+    assert mod28.f6(1) == 30
+    assert mod28.f7(5) == 150
+    assert mod28.f8(19) == 570
+    assert mod28.f9(15) == 450
+    assert mod29.f0(5) == 155
+    assert mod29.f1(20) == 620
+    assert mod29.f2(20) == 620
+    assert mod29.f3(16) == 496
+    assert mod29.f4(12) == 372
+    assert mod29.f5(5) == 155
+    assert mod29.f6(18) == 558
+    assert mod29.f7(18) == 558
+    assert mod29.f8(5) == 155
+    assert mod29.f9(1) == 31
+    assert mod30.f0(1) == 32
+    assert mod30.f1(4) == 128
+    assert mod30.f2(17) == 544
+    assert mod30.f3(5) == 160
+    assert mod30.f4(14) == 448
+    assert mod30.f5(7) == 224
+    assert mod30.f6(7) == 224
+    assert mod30.f7(1) == 32
+    assert mod30.f8(9) == 288
+    assert mod30.f9(7) == 224
+    assert mod31.f0(10) == 330
+    assert mod31.f1(17) == 561
+    assert mod31.f2(8) == 264
+    assert mod31.f3(19) == 627
+    assert mod31.f4(11) == 363
+    assert mod31.f5(9) == 297
+    assert mod31.f6(18) == 594
+    assert mod31.f7(14) == 462
+    assert mod31.f8(5) == 165
+    assert mod31.f9(2) == 66
+    assert mod32.f0(12) == 408
+    assert mod32.f1(15) == 510
+    assert mod32.f2(19) == 646
+    assert mod32.f3(17) == 578
+    assert mod32.f4(14) == 476
+    assert mod32.f5(17) == 578
+    assert mod32.f6(5) == 170
+    assert mod32.f7(18) == 612
+    assert mod32.f8(5) == 170
+    assert mod32.f9(17) == 578
+    assert mod33.f0(17) == 595
+    assert mod33.f1(1) == 35
+    assert mod33.f2(15) == 525
+    assert mod33.f3(6) == 210
+    assert mod33.f4(20) == 700
+    assert mod33.f5(1) == 35
+    assert mod33.f6(5) == 175
+    assert mod33.f7(6) == 210
+    assert mod33.f8(5) == 175
+    assert mod33.f9(16) == 560
+    assert mod34.f0(20) == 720
+    assert mod34.f1(4) == 144
+    assert mod34.f2(18) == 648
+    assert mod34.f3(2) == 72
+    assert mod34.f4(11) == 396
+    assert mod34.f5(17) == 612
+    assert mod34.f6(17) == 612
+    assert mod34.f7(18) == 648
+    assert mod34.f8(16) == 576
+    assert mod34.f9(4) == 144
+    assert mod35.f0(18) == 666
+    assert mod35.f1(2) == 74
+    assert mod35.f2(8) == 296
+    assert mod35.f3(7) == 259
+    assert mod35.f4(9) == 333
+    assert mod35.f5(2) == 74
+    assert mod35.f6(4) == 148
+    assert mod35.f7(17) == 629
+    assert mod35.f8(15) == 555
+    assert mod35.f9(18) == 666
+    assert mod36.f0(1) == 38
+    assert mod36.f1(3) == 114
+    assert mod36.f2(15) == 570
+    assert mod36.f3(11) == 418
+    assert mod36.f4(20) == 760
+    assert mod36.f5(17) == 646
+    assert mod36.f6(20) == 760
+    assert mod36.f7(17) == 646
+    assert mod36.f8(7) == 266
+    assert mod36.f9(9) == 342
+    assert mod37.f0(15) == 585
+    assert mod37.f1(17) == 663
+    assert mod37.f2(18) == 702
+    assert mod37.f3(16) == 624
+    assert mod37.f4(17) == 663
+    assert mod37.f5(8) == 312
+    assert mod37.f6(17) == 663
+    assert mod37.f7(9) == 351
+    assert mod37.f8(18) == 702
+    assert mod37.f9(7) == 273
+    assert mod38.f0(15) == 600
+    assert mod38.f1(5) == 200
+    assert mod38.f2(14) == 560
+    assert mod38.f3(4) == 160
+    assert mod38.f4(13) == 520
+    assert mod38.f5(15) == 600
+    assert mod38.f6(11) == 440
+    assert mod38.f7(3) == 120
+    assert mod38.f8(8) == 320
+    assert mod38.f9(14) == 560
+    assert mod39.f0(3) == 123
+    assert mod39.f1(7) == 287
+    assert mod39.f2(10) == 410
+    assert mod39.f3(4) == 164
+    assert mod39.f4(5) == 205
+    assert mod39.f5(12) == 492
+    assert mod39.f6(5) == 205
+    assert mod39.f7(9) == 369
+    assert mod39.f8(5) == 205
+    assert mod39.f9(15) == 615

@@ -1,0 +1,58 @@
+# llama-swap config for oc (installed to ~/.config/llama-swap/config.yaml).
+# One model at a time (llama-swap's default). Models start on the first request and stop after `ttl` idle seconds,
+# when another model is requested, or when `oc` unloads them after the last session ends.
+# No concurrencyLimit: llama-swap would answer 429 instead of queueing. Queueing is done by oc-gate (one session at
+# a time) and by the backends (Strata: one sequence behind a FIFO; llama-server: one slot).
+healthCheckTimeout: 300
+logLevel: info
+startPort: 10001
+globalTTL: 300
+unloadTimeout: 60
+sendLoadingState: false
+
+macros:
+  "cpu": "taskset -c 0-23 nice -n 10"
+  "llama273": "${env.HOME}/.lmstudio/extensions/backends/llama.cpp-linux-x86_64-nvidia-cuda12-avx2-2.73.0"
+  "llama286": "${env.HOME}/.lmstudio/extensions/backends/llama.cpp-linux-x86_64-nvidia-cuda12-avx2-2.86.1"
+  "vendor": "${env.HOME}/.lmstudio/extensions/backends/vendor/linux-llama-cuda12-vendor-v1"
+  "models": "${env.HOME}/.lmstudio/models"
+
+models:
+  "strata-qwen4":
+    name: "Qwen4-35B-A3B GSQ-RCO-Q3_K_XXS (Strata, 64k)"
+    # strata-serve starts the active Strata Control version and execs, so llama-swap's SIGTERM reaches server.py
+    # itself (it stops its engine).
+    cmd: >-
+      ${cpu} ${env.HOME}/.local/lib/oc/strata-serve
+      --config "${env.HOME}/.config/llama-swap/strata-qwen4.json"
+      --host 127.0.0.1 --port ${PORT} --parallel 1 --max-queue 32 --no-api-key
+    checkEndpoint: /health
+    ttl: 300
+    aliases: ["qwen4-35b-a3b"]
+
+  "strata-nemochonk":
+    name: "NemoChonk-Nano-95B-A7B Compact (Strata, 64k)"
+    # Mistral 5 Nano preview: 95B MoE, ~7B active. Experts in use stay on the card, the rest run from RAM.
+    cmd: >-
+      ${cpu} ${env.HOME}/.local/lib/oc/strata-serve
+      --config "${env.HOME}/.config/llama-swap/strata-nemochonk.json"
+      --host 127.0.0.1 --port ${PORT} --parallel 1 --max-queue 32 --no-api-key
+    checkEndpoint: /health
+    ttl: 300
+    aliases: ["nemochonk-compact"]
+
+  "qwen3.8-27b":
+    name: "Qwen3.8-27B UD-IQ3_XXS (llama.cpp, 96k, q4_0 KV)"
+    cmd: >-
+      sh -c 'export LD_LIBRARY_PATH="${llama273}:${vendor}"; exec ${cpu} "${llama273}/llama-server"
+      -m "${models}/unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-IQ3_XXS.gguf"
+      -np 1 -ngl 99 -fa on -ctk q4_0 -ctv q4_0 -c 98304 --jinja -t 12 --host 127.0.0.1 --port ${PORT}'
+    ttl: 300
+
+  "qwen4-unsloth":
+    name: "Qwen4-35B-A3B UD-Q3_K_XL (llama.cpp, 64k, experts on CPU)"
+    cmd: >-
+      sh -c 'export LD_LIBRARY_PATH="${llama286}:${vendor}"; exec ${cpu} "${llama286}/llama-server"
+      -m "${models}/unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-Q3_K_XL-00001-of-00002.gguf"
+      -np 1 -ngl 99 --n-cpu-moe 18 -fa on -ctk q8_0 -ctv q8_0 -c 65536 --jinja -t 12 --host 127.0.0.1 --port ${PORT}'
+    ttl: 300

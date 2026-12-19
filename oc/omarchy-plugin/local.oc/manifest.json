@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "local.oc",
+  "name": "oc",
+  "version": "1.0.0",
+  "author": "local",
+  "license": "MIT",
+  "description": "Local coding model (oc): what is loaded, open sessions, VRAM and RAM; open opencode, unload or stop.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": { "displayName": "oc", "description": "Local coding model status and controls", "category": "Tools", "allowMultiple": false, "defaultSection": "right" }
+}

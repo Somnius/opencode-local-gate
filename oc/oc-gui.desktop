@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=oc (local opencode)
+Comment=Open opencode on the local model; load, unload, status
+Exec=oc-gui
+Icon=utilities-terminal
+Terminal=false
+Categories=Development;

@@ -1,0 +1,83 @@
+{
+ "$schema": "https://opencode.ai/config.json",
+ "model": "local/strata-qwen4",
+ "providers": {
+  "local": {
+   "package": "@opencode-ai/ai/providers/openai-compatible",
+   "settings": {
+    "baseURL": "http://127.0.0.1:8090/v1",
+    "headerTimeout": 7200000
+   },
+   "models": {
+    "strata-qwen4": {
+     "name": "Qwen4-35B-A3B (Strata)",
+     "type": "chat",
+     "capabilities": {
+      "tools": true,
+      "input": [
+       "text"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 65536,
+      "input": 61440
+     }
+    },
+    "qwen3.8-27b": {
+     "name": "Qwen3.8-27B (llama.cpp)",
+     "type": "chat",
+     "capabilities": {
+      "tools": true,
+      "input": [
+       "text"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 98304,
+      "input": 94208
+     }
+    },
+    "qwen4-unsloth": {
+     "name": "Qwen4-35B-A3B Unsloth (llama.cpp)",
+     "type": "chat",
+     "capabilities": {
+      "tools": true,
+      "input": [
+       "text"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 65536,
+      "input": 61440
+     }
+    },
+    "strata-nemochonk": {
+     "name": "NemoChonk-Nano-95B-A7B Compact (Strata)",
+     "type": "chat",
+     "capabilities": {
+      "tools": true,
+      "input": [
+       "text"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 65536,
+      "input": 61440
+     }
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,1 @@
+Invoice rules: subtotal is the sum of price*qty per line, in integer cents. Tax is computed once on the subtotal, rounded half up to a whole cent. Total = subtotal + tax. All values are integer cents.

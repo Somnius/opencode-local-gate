@@ -1,0 +1,11 @@
+#!/bin/sh
+# Start Strata's OpenAI-compatible server from the Control version Strata marks active (follows `strata update`
+# and its rollbacks), falling back to the Terminal install. exec, so llama-swap's SIGTERM reaches server.py.
+# Usage: strata-serve <server.py args...>
+set -eu
+S="$HOME/.local/share/strata"
+dir="$S/terminal/current"
+v=$(sed -n 's/.*"folder": *"\([^"]*\)".*/\1/p' "$S/components/control/active.json" 2>/dev/null || true)
+[ -n "$v" ] && [ -f "$S/components/control/$v/serve/server.py" ] && dir="$S/components/control/$v"
+cd "$dir"
+exec "$dir/python/bin/python3.12" serve/server.py --engine strata "$@"

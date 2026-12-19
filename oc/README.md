@@ -1,0 +1,149 @@
+# oc: opencode on a local model, started only when needed
+
+`oc` opens opencode against a local model. The model starts on the first request and stops when the last
+opencode session closes, so it uses no RAM or VRAM the rest of the time. Several opencode windows can be open at
+once: they share one model, and only one session's task runs at a time. The second session waits until the first
+one's whole task is done, not just its current request.
+
+Built for one 16 GB GPU (RTX 4080 SUPER) with 62 GB of RAM, where only one model fits at a time.
+
+```
+opencode ──> oc-gate :8090 ──> llama-swap :8091 ──> Strata (Qwen4-35B-A3B Q3_K_XXS)     default
+             one session        one model at a time,  llama-server (Qwen3.8-27B, 96k)
+             at a time          starts on demand      llama-server (Qwen4-35B-A3B Unsloth Q3_K_XL)
+```
+
+## Use
+
+| Command | What it does |
+|---|---|
+| `oc` | open opencode (default model `local/strata-qwen4`); any opencode arguments pass through |
+| `oc --native` | open `opencode-native` (the Rust client preview) instead |
+| `oc ask "prompt"`, `strata-ask "prompt"` | one prompt to the local model, answer on stdout; piped stdin is appended (`git diff \| strata-ask "review this"`). Options: `-m MODEL`, `-s SYSTEM`, `--max-tokens N`, `--json`. Exit code 1 on an error or empty answer |
+| `oc status` | open sessions, gate state, loaded model, VRAM and RAM |
+| `oc unload` | unload the model now (asks if sessions are open) |
+| `oc stop` | unload and stop the background services (asks if sessions are open) |
+| `oc gui` | a small zenity window with the same actions |
+| `oc log` | follow the oc, gate and llama-swap logs |
+
+**`strata-ask` for scripts and other AI tools.** It runs like a short `oc` session: it starts the services if
+needed, holds the session lock (so the model is unloaded about 50 s after the last user), and queues in the gate
+behind any opencode session that is working. It sends `x-oc-oneshot: 1`, so the gate is handed on as soon as its
+answer is sent instead of being held for the 45 s idle release. A coding agent (Claude Code, Codex...) can call it
+through its shell tool as a local second model, the way it would call any CLI.
+
+Pick another model inside opencode (`/models`, provider `local`). llama-swap stops the running model and starts the
+new one; the two are never on the GPU together (tested, see below).
+
+## Pieces
+
+| File | Installed to | Role |
+|---|---|---|
+| `oc` | `~/.local/bin/oc` | launcher; session lock; asks before stopping other GPU users; last-exit unload |
+| `oc-gate.py` | `~/.local/lib/oc/oc-gate.py` | small proxy (Python standard library): one opencode session at a time |
+| `llama-swap.yaml` | `~/.config/llama-swap/config.yaml` | the models, their commands, 300 s idle stop |
+| `systemd/*.service` | `~/.config/systemd/user/` | `llama-swap.service`, `oc-gate.service` (user units, localhost only) |
+| `oc-gui` | `~/.local/bin/oc-gui` | zenity front end |
+| `strata-serve` | `~/.local/lib/oc/strata-serve` | starts the Strata Control version marked active (follows `strata update`) |
+| `install.sh` | | copies the above, reloads and restarts the units |
+| `tests/test_gate.py` | | 18 gate tests against a fake backend (no GPU, about 1 minute) |
+| `tests/test_stack.sh` | | real-GPU tests of the whole chain (15 to 30 minutes) |
+| `tests/test_longwait.sh` | | a session waits 7 minutes behind another, then must still succeed (about 9 minutes) |
+
+Also needed: `llama-swap` (v284) in `~/.local/bin`, Strata installed with its Qwen4 model, and the Strata run config
+copied to `~/.config/llama-swap/strata-qwen4.json` (taken from `~/.local/state/strata/launch/<name>.json` after one
+`strata launch`; the copy used here sets `drafting: auto`, `host: 127.0.0.1`, 64k context, int8 KV).
+Optional second Strata model: NemoChonk-Nano-95B-A7B Compact (`strata launch --model compact --family nemochonk
+--context 64k --vision off ...` once, then copy `~/.local/state/strata/launch/compact-64k.json` to
+`~/.config/llama-swap/strata-nemochonk.json`). In opencode it is `local/strata-nemochonk`; `strata-ask -m strata-nemochonk`.
+
+## How the rules are kept
+
+**One model on the GPU.** llama-swap runs one model at a time by default. Asking for another model stops the
+running one first (SIGTERM, then up to 60 s, then SIGKILL). The Strata command uses `exec` so the stop signal reaches
+Strata's server, which stops its engine (`strata-host`).
+
+**Only while needed.** Nothing loads until the first request. A model stops after 300 s with no requests (llama-swap
+`ttl`), and also when the last `oc` session closes: every `oc` holds a shared `flock` on
+`~/.local/state/oc/sessions.lock` for its life. On exit it tries to take the lock exclusively; only the last one
+succeeds. It then starts a small detached reaper that waits until the gate has been idle for the idle-release time
+(so a plain `opencode` started without `oc` is not cut off between turns) and unloads, unless a new `oc` session
+started meanwhile. The kernel drops the lock of a killed `oc`, so a crash cannot leave a stale session behind.
+
+**One session at a time.** opencode 2.6 sends `x-opencode-session` on every request (checked by capturing real
+requests). `oc-gate` lets the session holding the gate send requests; other sessions wait in arrival order. The gate
+passes to the next session once the holder has had nothing in flight for 45 s (`IDLE_RELEASE`): that gap covers the
+holder's tool runs between model turns, so its task is not interrupted. If others are waiting and one session has
+held the gate for 30 minutes (`MAX_HOLD`), it hands over at its next gap. Only one request reaches the backend at a
+time. A client that disconnects while waiting leaves the queue; one that disconnects while being answered makes the
+gate close the upstream connection so the generation stops.
+
+**Never stop other GPU users without asking.** At start `oc` looks for a Strata server from `strata launch`, a Strata
+server started by hand, `llama-server` processes it did not start, LM Studio models (`lms ps`) and Ollama models
+(`ollama ps`). For each it asks (terminal prompt, or zenity from the GUI). With no terminal and no GUI the answer is
+no, and `oc` continues with a warning.
+
+## Tests
+
+Gate tests (`python3 -I oc/tests/test_gate.py`, fake backend): 21 of 21 pass.
+They cover: whole-task priority, idle hand-over, the max-hold limit, three sessions in arrival order, streaming
+passing through in pieces, ungated `GET`, no session header, upstream down (502), a waiting client that disconnects,
+a client that disconnects before the first byte, and the one-shot release (`oc ask`): the gate is free at once after
+a one-shot request, the next session does not wait the idle release, and a one-shot still waits behind a working
+holder.
+
+Real-GPU tests (`oc/tests/test_stack.sh`): see `RESULTS.md` (oc section) for each run and its numbers. They cover:
+nothing loaded before the first request; two cold requests at once start one engine; a second session waits for the
+first plus the idle release; a model switch never has two models on the GPU; unload returns RAM and VRAM to the
+baseline; two `oc` sessions share one engine and the last exit unloads; `kill -9` of an `oc` does not leave a stale
+lock; speed through the whole chain. The script logs CPU load at each step, and the speed test waits for the CPU to
+be at least 60% idle, because other heavy jobs share this machine.
+
+**Long waits.** opencode gives up on a request whose response headers take longer than its `headerTimeout` (default
+300,000 ms, documented in opencode's config schema). A waiting session can wait far longer than that, so the `local`
+provider sets `"headerTimeout": 7200000` (2 hours). Tested: a session waited 416 s behind another, then got the
+gate 45 s after the other's last request and finished its task.
+
+**Always reachable.** `install.sh` enables both units at login. They hold no model (about 60 MB RAM together, 0% CPU
+idle), so a plain `opencode` with the `local/...` default also works; the model still loads only on demand.
+`oc stop` stops them until the next `oc` or login.
+
+## Known limits
+
+- A single tool run longer than 45 s between model turns lets a waiting session in; the first session then waits for
+  it. Raise `IDLE_RELEASE` in `oc-gate.service` if your tasks run long tools while others wait.
+- `kill -9` of the last `oc` skips its exit step. The model then stops at the 300 s idle timeout instead.
+- opencode subagents (task tool) send their parent's session id, so they never wait behind their own parent
+  (checked: a subagent task through `oc` ran with one session id and no hand-over in the gate log).
+- opencode sometimes sends two requests at once in one session (for example a title request next to the first
+  turn). The gate passes them one after the other.
+- Clients that send no `x-opencode-session` header share one session. They are still served one request at a time.
+- `oc unload` and `oc stop` take the model away from open sessions after asking; their next request loads it again.
+- The first request after a start or a switch waits for the model to load (Strata: about 15 to 30 s here).
+- Not tested: the zenity GUI (`oc gui`) was not opened during testing, and the `opencode-native` terminal UI
+  (`oc --native`) needs a real terminal. The native client's bundled server did complete a task through `oc`.
+- `install.sh` restarts running services, which unloads a loaded model.
+- Back-to-back sessions (scripts, evals) each wait the 45 s idle release after the previous one. Time models
+  against llama-swap directly (port 8091) instead.
+
+## Bypass
+
+`scratch/tools/strata_start.sh` still starts Strata alone on port 8080, outside oc. Don't run both at once: `oc`
+will ask to stop it.
+
+## Bar widget (Omarchy)
+
+`oc/omarchy-plugin/local.oc` is a Quickshell bar widget, styled by the current Omarchy theme. It reads `oc status --json` every 10 s (every 2 s while its card is open).
+
+- Bar icon: opencode's mark (drawn in `OcMark.qml` from opencode's `packages/identity/mark.svg`), dimmed when nothing is loaded, shows the model name when one is, and turns the urgent color while a request runs or waits.
+- Left click opens a card with the model, gate state, sessions, VRAM and free RAM, and buttons: Open opencode and Native always; Unload only while a model is loaded; Stop all only while a service runs. Unload and Stop still ask (zenity, 2 min timeout = no) when sessions are open; their row stays hidden until the command has finished.
+- Limits: if the shell reloads while Unload/Stop runs, that command is killed with it (run `oc stop` again). The card has no automated test. Only the idle state has been seen on screen; the loaded, working and stopping states and the Unload/Stop flow are not verified yet.
+- Right click opens opencode in a new terminal in `~/dev/local-llm-work`.
+
+`install.sh` copies it to `~/.config/omarchy/plugins/`; then `omarchy bar put local.oc --section right`. The zenity `oc gui` stays for other desktops.
+
+## Choosing skills and MCP servers per session
+
+`oc --pick` asks (a gum checklist) which skills and MCP servers the new session gets, and saves the choice per
+session; `oc --pick -c` or `oc --pick -s ID` brings it back without asking. `oc --profile lean` is the fixed
+alternative (a saved overlay with `desktop` and `ops` agents). Details and measurements: `docs/OC-SKILLS-MCP.md`.

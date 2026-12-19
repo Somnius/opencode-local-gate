@@ -1,0 +1,23 @@
+{
+  "title": "Local coding model",
+  "model": "Model",
+  "none": "none loaded",
+  "loading": "loading",
+  "sessions": "Sessions",
+  "gate": "Gate",
+  "gate.down": "not running",
+  "gate.idle": "idle",
+  "gate.busy": "working",
+  "gate.waiting": "working, %1 waiting",
+  "vram": "VRAM",
+  "ram": "RAM free",
+  "open": "Open opencode",
+  "native": "Native",
+  "unload": "Unload",
+  "stop": "Stop all",
+  "tooltip.none": "oc: no model loaded",
+  "tooltip.model": "oc: %1",
+  "gate.noanswer": "not answering",
+  "stale": "Status could not be read; showing the last known state.",
+  "unavailable": "Status could not be read."
+}

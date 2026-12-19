@@ -1,0 +1,310 @@
+#!/usr/bin/env python3
+"""oc-gate: one opencode session at a time in front of llama-swap.
+
+Listens on GATE_LISTEN (default 127.0.0.1:8090) and forwards everything to UPSTREAM (default http://127.0.0.1:8091,
+llama-swap). Inference requests (POST to a path ending in chat/completions, completions, completion, messages,
+responses, embeddings, infill or rerank, also under /upstream/<model>/...) are gated:
+
+- A request carries its opencode session in the `x-opencode-session` header (sent by opencode 2.6 on every request;
+  checked by capturing real requests). Requests without it share one session, "no-session-header".
+- The session that holds the gate may send requests freely. Others wait, in arrival order (FIFO by first waiting
+  request of each session), until the holder has had no request in flight for IDLE_RELEASE seconds (default 45).
+  The gap covers the holder's tool runs between model turns, so a second session's work starts after the first
+  session's task, not in the middle of it.
+- A request with `x-oc-oneshot: 1` (oc ask) gives the gate up as soon as it finishes, instead of holding it for
+  IDLE_RELEASE seconds.
+- MAX_HOLD (default 1800 s): if other sessions are waiting and the holder has held the gate this long, the gate is
+  handed over as soon as the holder has nothing in flight, so one session cannot starve the others.
+- Only one request is forwarded at a time even inside the holding session (the backend serves one anyway).
+- A client that disconnects while waiting leaves the queue. A client that disconnects while its request is being
+  answered (also before the first byte) makes the gate close the upstream connection, which stops the generation,
+  and the gate moves on.
+
+GET /gate/status returns JSON: holder, in_flight, waiting sessions, seconds since the last request finished.
+Everything else (GET /v1/models, /health, /running, /api/...) passes through without gating.
+
+Standard library only. Run with `python3 -I oc-gate.py`.
+"""
+import http.client
+import http.server
+import json
+import os
+import select
+import socket
+import threading
+import time
+import urllib.parse
+
+LISTEN = os.environ.get("GATE_LISTEN", "127.0.0.1:8090")
+UPSTREAM = urllib.parse.urlsplit(os.environ.get("UPSTREAM", "http://127.0.0.1:8091"))
+IDLE_RELEASE = float(os.environ.get("IDLE_RELEASE", "45"))
+MAX_HOLD = float(os.environ.get("MAX_HOLD", "1800"))
+UPSTREAM_TIMEOUT = float(os.environ.get("UPSTREAM_TIMEOUT", "3600"))
+CLIENT_TIMEOUT = float(os.environ.get("CLIENT_TIMEOUT", "120"))   # reading a request body from a client
+MAX_BODY = int(os.environ.get("MAX_BODY", str(64 * 1024 * 1024)))
+GATED_SUFFIX = ("/chat/completions", "/completions", "/completion", "/messages", "/responses", "/embeddings",
+                "/infill", "/rerank")
+HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailers",
+       "transfer-encoding", "upgrade", "host", "content-length"}
+
+
+def log(msg):
+    try:
+        print(time.strftime("%Y-%m-%d %H:%M:%S"), msg, flush=True)
+    except Exception:
+        pass
+
+
+class ClientGone(Exception):
+    pass
+
+
+def client_gone(sock):
+    """True if the client closed its side of the connection (readable with nothing to read)."""
+    try:
+        r, _, _ = select.select([sock], [], [], 0)
+        if not r:
+            return False
+        return sock.recv(1, socket.MSG_PEEK) == b""
+    except OSError:
+        return True
+
+
+class Gate:
+    def __init__(self):
+        self.cv = threading.Condition()
+        self.holder = None        # session id holding the gate
+        self.since = 0.0          # when the holder got it
+        self.in_flight = 0        # requests being forwarded (0 or 1)
+        self.last_end = 0.0       # when the last forwarded request finished
+        self.queue = []           # session ids waiting, in arrival order (each once)
+        self.waiters = {}         # session id -> number of its requests waiting
+
+    def _holder_yields(self, now):
+        """The holder must let a waiting session in: it went idle long enough, or held too long."""
+        others = [s for s in self.queue if s != self.holder]
+        if not others or self.holder is None:
+            return False
+        return now - self.last_end >= IDLE_RELEASE or now - self.since >= MAX_HOLD
+
+    def _free_for(self, sid, now):
+        if self.in_flight:
+            return False
+        if self.holder == sid:
+            return not self._holder_yields(now)
+        if self.holder is not None and not self._holder_yields(now):
+            return False
+        # gate is free (or the holder yields): first in the queue goes
+        return bool(self.queue) and self.queue[0] == sid
+
+    def _leave(self, sid):
+        self.waiters[sid] -= 1
+        if not self.waiters[sid]:
+            del self.waiters[sid]
+            if sid in self.queue:
+                self.queue.remove(sid)
+
+    def acquire(self, sid, alive=lambda: True):
+        """Wait for the gate. Raises ClientGone if alive() turns false while waiting."""
+        with self.cv:
+            self.waiters[sid] = self.waiters.get(sid, 0) + 1
+            try:
+                while True:
+                    now = time.time()
+                    if self.holder == sid and self._holder_yields(now) and sid not in self.queue:
+                        self.queue.append(sid)          # the holder goes to the back of the line
+                    if self.holder != sid and sid not in self.queue:
+                        self.queue.append(sid)
+                    if self._free_for(sid, now):
+                        break
+                    self.cv.wait(timeout=1.0)           # re-check deadlines and the client every second
+                    if not alive():
+                        raise ClientGone()
+            finally:
+                self._leave(sid)
+                self.cv.notify_all()
+            if self.holder != sid:
+                log(f"gate -> {sid} (was {self.holder}, waiting {len(self.queue)})")
+                # new holder: its idle clock starts now, not at the previous holder's last request
+                self.holder, self.since, self.last_end = sid, time.time(), time.time()
+            self.in_flight += 1
+
+    def release(self, sid=None, oneshot=False):
+        with self.cv:
+            self.in_flight -= 1
+            self.last_end = time.time()
+            if oneshot and self.holder == sid and not self.waiters.get(sid):
+                self.holder = None              # one-shot client (oc ask): the next session needn't wait idle-release
+            self.cv.notify_all()
+
+    def status(self):
+        with self.cv:
+            return {"holder": self.holder, "in_flight": self.in_flight, "waiting": list(self.queue),
+                    "idle_s": round(time.time() - self.last_end, 1) if self.last_end else None,
+                    "held_s": round(time.time() - self.since, 1) if self.holder else None,
+                    "idle_release_s": IDLE_RELEASE, "max_hold_s": MAX_HOLD}
+
+
+GATE = Gate()
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, fmt, *args):
+        pass
+
+    def _json(self, code, obj):
+        body = json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header("content-type", "application/json")
+        self.send_header("content-length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _read_body(self):
+        # the timeout covers only the body read, so idle keep-alive connections between turns stay open
+        self.connection.settimeout(CLIENT_TIMEOUT)
+        try:
+            return self._read_body_inner()
+        finally:
+            self.connection.settimeout(None)
+
+    def _read_body_inner(self):
+        if "chunked" in (self.headers.get("transfer-encoding") or "").lower():
+            parts = []
+            while True:
+                line = self.rfile.readline()
+                if not line:
+                    raise ValueError("chunked body ended early")
+                size = int(line.split(b";")[0].strip(), 16)
+                if size < 0:
+                    raise ValueError("negative chunk size")
+                if size == 0:
+                    while self.rfile.readline() not in (b"\r\n", b"\n", b""):
+                        pass
+                    break
+                if size + sum(map(len, parts)) > MAX_BODY:
+                    raise ValueError("body too large")
+                part = self.rfile.read(size)
+                if len(part) != size:
+                    raise ValueError("chunked body ended early")
+                parts.append(part)
+                self.rfile.readline()
+            return b"".join(parts)
+        n = int(self.headers.get("content-length") or 0)
+        if n < 0 or n > MAX_BODY:
+            raise ValueError("bad content-length")
+        if not n:
+            return None
+        body = self.rfile.read(n)
+        if len(body) != n:
+            raise ValueError("body shorter than content-length")
+        return body
+
+    def _wait_upstream(self, conn):
+        """Wait for the upstream's first bytes, dropping the request if our client goes away meanwhile."""
+        up = conn.sock
+        deadline = time.time() + UPSTREAM_TIMEOUT
+        while time.time() < deadline:
+            r, _, _ = select.select([up, self.connection], [], [], 1.0)
+            if up in r:
+                return
+            if self.connection in r:
+                if client_gone(self.connection):
+                    raise ClientGone()
+                time.sleep(1.0)     # client sent more bytes but is alive: don't spin on a readable socket
+        raise TimeoutError("upstream did not answer in time")
+
+    def _forward(self, body):
+        conn = http.client.HTTPConnection(UPSTREAM.hostname, UPSTREAM.port or 80, timeout=UPSTREAM_TIMEOUT)
+        headers = {k: v for k, v in self.headers.items() if k.lower() not in HOP}
+        if body is not None:
+            headers["content-length"] = str(len(body))
+        try:
+            try:
+                conn.request(self.command, self.path, body=body, headers=headers)
+                self._wait_upstream(conn)
+                r = conn.getresponse()
+            except ClientGone:
+                log(f"client went away before the answer started: {self.command} {self.path}")
+                self.close_connection = True
+                return
+            except (OSError, http.client.HTTPException) as e:
+                self._json(502, {"error": {"message": f"oc-gate: upstream {UPSTREAM.geturl()} failed: {e}"}})
+                return
+            no_body = self.command == "HEAD" or r.status in (204, 304) or 100 <= r.status < 200
+            chunked = r.getheader("content-length") is None and not no_body
+            self.send_response(r.status, r.reason)
+            for k, v in r.getheaders():
+                if k.lower() not in HOP or (k.lower() == "content-length" and not chunked):
+                    self.send_header(k, v)
+            if chunked:
+                self.send_header("transfer-encoding", "chunked")
+            self.end_headers()
+            if no_body:
+                return
+            sent, done = 0, False
+            while True:
+                chunk = r.read1(65536)
+                if not chunk:
+                    done = True
+                    break
+                self.wfile.write(b"%x\r\n%s\r\n" % (len(chunk), chunk) if chunked else chunk)
+                self.wfile.flush()
+                sent += len(chunk)
+            if chunked:
+                try:
+                    self.wfile.write(b"0\r\n\r\n")
+                    self.wfile.flush()
+                except (BrokenPipeError, ConnectionResetError):
+                    # normal: opencode closes the connection right after the final [DONE] event
+                    self.close_connection = True
+        except (BrokenPipeError, ConnectionResetError):
+            log(f"client went away during a response ({self.path}, {locals().get('sent', 0)} bytes sent, "
+                f"upstream {'finished' if locals().get('done') else 'still sending'})")
+            self.close_connection = True
+        except (OSError, http.client.HTTPException) as e:
+            log(f"upstream error during a response: {e}")
+            self.close_connection = True
+        finally:
+            conn.close()
+
+    def _handle(self):
+        if self.path.split("?")[0] == "/gate/status":
+            return self._json(200, GATE.status())
+        try:
+            body = self._read_body()            # read before taking the gate: a slow client cannot block others
+        except (OSError, ValueError):
+            self.close_connection = True
+            return
+        path = self.path.split("?")[0].rstrip("/")
+        gated = self.command == "POST" and path.endswith(GATED_SUFFIX)
+        if not gated:
+            return self._forward(body)
+        sid = self.headers.get("x-opencode-session") or "no-session-header"   # such clients share one session
+        t0 = time.time()
+        try:
+            GATE.acquire(sid, alive=lambda: not client_gone(self.connection))
+        except ClientGone:
+            log(f"{sid} left the queue (client went away after {time.time() - t0:.1f}s)")
+            self.close_connection = True
+            return
+        try:
+            if time.time() - t0 > 1:
+                log(f"{sid} waited {time.time() - t0:.1f}s")
+            self._forward(body)
+        finally:
+            GATE.release(sid, oneshot=self.headers.get("x-oc-oneshot") == "1")
+
+    do_GET = do_POST = do_PUT = do_DELETE = do_OPTIONS = do_HEAD = do_PATCH = _handle
+
+
+class Server(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+
+
+if __name__ == "__main__":
+    host, port = LISTEN.rsplit(":", 1)
+    log(f"oc-gate on {LISTEN} -> {UPSTREAM.geturl()} (idle release {IDLE_RELEASE}s, max hold {MAX_HOLD}s)")
+    Server((host, int(port)), Handler).serve_forever()

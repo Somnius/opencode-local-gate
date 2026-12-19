@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# oc-gui: a small zenity window for oc. Open opencode, see what is loaded, unload, stop.
+set -uo pipefail
+command -v zenity >/dev/null || { echo "oc-gui needs zenity" >&2; exit 1; }
+TERM_CMD="${OC_TERMINAL:-kitty --class opencode-local}"
+DIR="${OC_DIR:-$HOME/dev/local-llm-work}"
+while true; do
+  st=$(oc status 2>&1)
+  choice=$(zenity --list --title="oc: local opencode" --width=560 --height=420 \
+    --text="$st" --column=Action \
+    "Open opencode" "Open opencode-native (Rust preview)" "Refresh" "Unload model now" "Stop everything" "Show log" 2>/dev/null) || exit 0
+  case "$choice" in
+    "Open opencode") (cd "$DIR" && OC_GUI=1 setsid $TERM_CMD oc >/dev/null 2>&1 &) ;;
+    "Open opencode-native (Rust preview)") (cd "$DIR" && OC_GUI=1 setsid $TERM_CMD oc --native >/dev/null 2>&1 &) ;;
+    "Unload model now") if OC_GUI=1 oc unload >/dev/null 2>&1; then zenity --info --title=oc --text="Model unloaded." 2>/dev/null; else zenity --warning --title=oc --text="Not unloaded." 2>/dev/null; fi ;;
+    "Stop everything")
+      zenity --question --title=oc --text="Stop the model and the oc services? Open opencode windows lose their model." 2>/dev/null \
+        && OC_GUI=1 oc stop >/dev/null 2>&1 && zenity --info --title=oc --text="Stopped." 2>/dev/null ;;
+    "Show log") tail -n 60 "$HOME/.local/state/oc/oc.log" "$HOME/.local/state/oc/oc-gate.log" 2>&1 \
+        | zenity --text-info --title="oc log" --width=900 --height=600 2>/dev/null ;;
+  esac
+done
