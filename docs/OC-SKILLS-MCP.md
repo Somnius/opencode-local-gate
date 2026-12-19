@@ -62,6 +62,12 @@ oc --pick -s ses_...      # same for a given session id
 OC_PICK=1 oc              # same as --pick
 ```
 
+- **Role first.** The first question picks a role: `coder`, `reviewer`, `writer`, `translator`, `researcher`, or
+  `opencode-default`. A role is a master prompt in `~/.config/oc/prompts/<role>.md`; it replaces opencode's base
+  prompt for the build agent (opencode's agent `system` setting), while the skills list, AGENTS.md and the
+  environment block are still added. `opencode-default` keeps opencode's own prompt. Each role also sets which skills
+  start ticked (coder: code-smells, risk-kiss-plan, functional-design, opencode; reviewer: code-smells; others:
+  none). Add a role by dropping a `.md` file into that folder; `oc/install.sh` never overwrites edited ones.
 - The checklist lists every skill opencode would find for this folder (global and project skill folders, symlinks
   followed; id = folder name) plus the built-in `opencode` and `report`, and every MCP server in
   `~/.config/opencode/opencode.json`. code-smells, risk-kiss-plan, functional-design and opencode start ticked.
@@ -72,7 +78,9 @@ OC_PICK=1 oc              # same as --pick
 - Skills that come from opencode plugins (the 6 Ponytail skills) are not on disk, so they are not in the checklist
   and stay hidden in a picked session.
 
-Tested 2026-12-19: a new session with the default ticks answered through Strata and was saved; `oc --pick run -c`
+Tested 2026-12-19: choosing `translator` gave "Καλημέρα, φίλοι. Το build πέτυχε." for "Good morning, friends. The
+build passed." (code word kept), and a capture of that session's request starts with the translator prompt and no
+longer contains opencode's base prompt (11.0k characters of system text). Earlier: a new session with the default ticks answered through Strata and was saved; `oc --pick run -c`
 then printed "restored: ..." and ran without asking. A capture of a picked session showed exactly the 4 ticked
 skills and no MCP namespaces (14.0k characters of system text, against 43k live).
 
@@ -87,10 +95,16 @@ skills and no MCP namespaces (14.0k characters of system text, against 43k live)
 
 Behaviour on Strata Qwen4 (night of 2026-12-19/20, 3 runs each, `scratch/logs/`):
 
-| Test | live | lean | lean + compact prompt |
+| Test | live | lean | lean + `coder` role prompt |
 |---|---|---|---|
-| Skill choice (4 prompts x 3) | see RESULTS.md | see RESULTS.md | see RESULTS.md |
-| Coding eval (16 tasks x 3) | see RESULTS.md | see RESULTS.md | see RESULTS.md |
+| Skill choice (4 prompts x 3; `plan` counted as `risk-kiss-plan`) | 10/12 | 11/12 | 12/12 |
+| Coding eval (16 tasks x 3) | 48/48 | 48/48 | 48/48 |
+| Median s per task, t1-t10 / t11-t16 | 6 / 10.5 | 4.5 / 8 | 5 / 7 |
+
+The only skill-choice misses were on the planning prompt (s2): the model loaded no skill, or in the live setup the
+duplicate `plan`. With the `coder` prompt (which says to load a matching skill before starting) all 3 runs loaded it.
+Three runs per prompt is small; this shows a direction, not a settled difference. Some `--pick` tests ran on the GPU
+during the lean and coder runs, which may have added a few seconds to a few tasks.
 
 ## Limits
 

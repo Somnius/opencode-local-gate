@@ -142,6 +142,7 @@ check_conflicts() {
 }
 
 finish() {
+  [ -n "${pick_file:-}" ] && rm -f "$pick_file"
   # drop our shared lock, then see whether we were the last session
   flock -u 9
   if flock -xn 9; then
@@ -200,12 +201,18 @@ case "${1:-}" in
 esac
 
 client="$OPENCODE"
-if [ "${1:-}" = "--native" ]; then client="$NATIVE"; shift; fi
+profile="${OC_PROFILE:-}"; pick=""; [ "${OC_PICK:-}" = 1 ] && pick=1
+while [ $# -gt 0 ]; do   # oc's own leading flags, in any order; everything after goes to the client
+  case "$1" in
+    --native) client="$NATIVE"; shift ;;
+    --pick) pick=1; shift ;;
+    --profile) [ -n "${2:-}" ] || { say "--profile needs a name"; exit 2; }; profile="$2"; shift 2 ;;
+    *) break ;;
+  esac
+done
 if [ "${1:-}" = ask ]; then client="$HOME/.local/lib/oc/oc-ask.py"; shift; fi
 # --profile NAME (or OC_PROFILE): an opencode config overlay from ~/.config/oc/profiles/NAME.json. opencode then runs
 # with a private server (--standalone), because the background service keeps the config it started with.
-profile="${OC_PROFILE:-}"
-if [ "${1:-}" = --profile ]; then profile="${2:-}"; shift 2 || { say "--profile needs a name"; exit 2; }; fi
 pargs=()
 if [ -n "$profile" ] && [ "$client" != "$HOME/.local/lib/oc/oc-ask.py" ]; then
   pf="$HOME/.config/oc/profiles/$profile.json"
@@ -216,18 +223,22 @@ fi
 
 # --pick (or OC_PICK=1): choose skills and MCP servers for a new session; a resumed session (-c, -s ID) gets its saved
 # choice back without asking. The choice is an opencode config overlay, so it also needs a private server.
-pick=""; pick_id=""; pick_file=""
-if [ "${1:-}" = --pick ]; then pick=1; shift; elif [ "${OC_PICK:-}" = 1 ]; then pick=1; fi
+pick_id=""; pick_file=""
 if [ -n "$pick" ] && [ "$client" = "$OPENCODE" ]; then
   PICK="$HOME/.local/lib/oc/oc-pick.py"
-  prev=""; for a in "$@"; do
-    case "$prev" in -s|--session) pick_id="$a" ;; esac
-    case "$a" in -c|--continue) pick_id="$("$PICK" last "$PWD" 2>/dev/null)" ;; --session=*) pick_id="${a#--session=}" ;; esac
+  sid=""; cont=""; prev=""
+  for a in "$@"; do   # -s ID wins over -c; stop at --; a value of another flag is not a flag
+    [ "$a" = -- ] && break
+    case "$prev" in -s|--session) sid="$a"; prev=""; continue ;; -m|--model|--agent|--prompt|-f|--file|--format|--title|--dir) prev=""; continue ;; esac
+    case "$a" in -c|--continue) cont=1 ;; --session=*) sid="${a#--session=}" ;; -s?*) sid="${a#-s}" ;; esac
     prev="$a"; done
-  pick_file="$STATE/pick-$$.json"
+  case "$prev" in -s|--session) say "$prev needs a session id"; exit 2 ;; esac
+  if [ -n "$sid" ]; then pick_id="$sid"; elif [ -n "$cont" ]; then pick_id="$("$PICK" last "$PWD" 2>/dev/null)"; fi
+  pick_file="$STATE/pick-$$.json"; trap 'rm -f "$pick_file"' EXIT
   if [ -z "$pick_id" ] || ! "$PICK" resume "$pick_id" "$pick_file"; then "$PICK" new "$pick_file" || exit 1; fi
   export OPENCODE_CONFIG="$pick_file"; pargs=(--standalone); pick_start=$(date +%s%3N)
-elif [ -n "$pick" ]; then say "--pick works only with the opencode TUI/run client"; pick=""; fi
+elif [ -n "$pick" ]; then say "--pick works only with the opencode client (not --native or ask)"; pick=""; fi
+[ -n "$pick" ] && [ -n "$profile" ] && say "note: --pick replaces --profile for this session"
 
 services_up 9>&- || exit 1
 exec 9>>"$LOCK"

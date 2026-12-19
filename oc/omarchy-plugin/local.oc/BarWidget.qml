@@ -12,7 +12,6 @@ BarWidget {
   implicitHeight: button.implicitHeight
 
   readonly property string home: Quickshell.env("HOME") || ""
-  readonly property string workDir: home + "/dev/local-llm-work"
   property var st: null
   property bool popupOpen: false
   function close() { popupOpen = false }
@@ -52,7 +51,8 @@ BarWidget {
     popupOpen = false
     if (openDebounce.running) return
     openDebounce.restart()
-    if (root.bar) root.bar.run("omarchy-launch-terminal --dir=" + shq(workDir) + " oc" + args)
+    // folder: ~/.config/oc/workdir if it names one, else home
+    if (root.bar) root.bar.run("omarchy-launch-terminal --dir=\"$(d=$(head -n1 ~/.config/oc/workdir 2>/dev/null); [ -d \"$d\" ] && echo \"$d\" || echo ~)\" oc" + args)
     refreshSoon.restart()
   }
 

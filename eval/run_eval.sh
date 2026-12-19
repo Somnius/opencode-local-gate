@@ -21,7 +21,7 @@ declare -A P=(
 runtests(){ python3 -B -I -c "import sys,glob,importlib;sys.path.insert(0,'.');[getattr(m,f)() for m in [importlib.import_module(g[:-3]) for g in glob.glob('test_*.py')] for f in dir(m) if f.startswith('test_')]" >/dev/null 2>&1; }
 for t in ${TASKS:-t1 t2 t3 t4 t5 t6 t7 t8 t9 t10 t11 t12 t13 t14 t15 t16}; do for r in $(seq $N); do
   rm -rf $D/$t; cp -r orig/$t $D/$t; s=$(date +%s)
-  if [ -n "$HOSTED" ]; then out=$(cd $D/$t && timeout ${RUNTO:-180} claude -p --dangerously-skip-permissions "${P[$t]}" 2>&1); else out=$(cd $D/$t && timeout ${RUNTO:-180} opencode run ${OC_ARGS:-} --auto -m ${PROV:-llamacpp}/$M "${P[$t]}" 2>&1); fi
+  out=$(cd $D/$t && timeout ${RUNTO:-180} opencode run ${OC_ARGS:-} --auto -m ${PROV:-llamacpp}/$M "${P[$t]}" 2>&1)
   e=$(( $(date +%s)-s )); ok=FAIL
   case $t in
    t1) echo "$out" | grep -q 'PINEAPPLE-42' && ok=PASS;;

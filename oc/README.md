@@ -46,7 +46,7 @@ new one; the two are never on the GPU together (tested, see below).
 | `oc-gui` | `~/.local/bin/oc-gui` | zenity front end |
 | `strata-serve` | `~/.local/lib/oc/strata-serve` | starts the Strata Control version marked active (follows `strata update`) |
 | `install.sh` | | copies the above, reloads and restarts the units |
-| `tests/test_gate.py` | | 18 gate tests against a fake backend (no GPU, about 1 minute) |
+| `tests/test_gate.py` | | 21 gate tests against a fake backend (no GPU, about 1 minute) |
 | `tests/test_stack.sh` | | real-GPU tests of the whole chain (15 to 30 minutes) |
 | `tests/test_longwait.sh` | | a session waits 7 minutes behind another, then must still succeed (about 9 minutes) |
 
@@ -92,7 +92,7 @@ a client that disconnects before the first byte, and the one-shot release (`oc a
 a one-shot request, the next session does not wait the idle release, and a one-shot still waits behind a working
 holder.
 
-Real-GPU tests (`oc/tests/test_stack.sh`): see `RESULTS.md` (oc section) for each run and its numbers. They cover:
+Real-GPU tests (`oc/tests/test_stack.sh`). They cover:
 nothing loaded before the first request; two cold requests at once start one engine; a second session waits for the
 first plus the idle release; a model switch never has two models on the GPU; unload returns RAM and VRAM to the
 baseline; two `oc` sessions share one engine and the last exit unloads; `kill -9` of an `oc` does not leave a stale
@@ -128,7 +128,7 @@ idle), so a plain `opencode` with the `local/...` default also works; the model 
 
 ## Bypass
 
-`scratch/tools/strata_start.sh` still starts Strata alone on port 8080, outside oc. Don't run both at once: `oc`
+Starting Strata by hand (`strata launch ...`) outside oc puts a second engine on the GPU. Don't run both at once: `oc`
 will ask to stop it.
 
 ## Bar widget (Omarchy)
@@ -138,12 +138,12 @@ will ask to stop it.
 - Bar icon: opencode's mark (drawn in `OcMark.qml` from opencode's `packages/identity/mark.svg`), dimmed when nothing is loaded, shows the model name when one is, and turns the urgent color while a request runs or waits.
 - Left click opens a card with the model, gate state, sessions, VRAM and free RAM, and buttons: Open opencode and Native always; Unload only while a model is loaded; Stop all only while a service runs. Unload and Stop still ask (zenity, 2 min timeout = no) when sessions are open; their row stays hidden until the command has finished.
 - Limits: if the shell reloads while Unload/Stop runs, that command is killed with it (run `oc stop` again). The card has no automated test. Only the idle state has been seen on screen; the loaded, working and stopping states and the Unload/Stop flow are not verified yet.
-- Right click opens opencode in a new terminal in `~/dev/local-llm-work`.
+- Right click opens opencode in a new terminal, in the folder named in `~/.config/oc/workdir` (home if none).
 
 `install.sh` copies it to `~/.config/omarchy/plugins/`; then `omarchy bar put local.oc --section right`. The zenity `oc gui` stays for other desktops.
 
 ## Choosing skills and MCP servers per session
 
-`oc --pick` asks (a gum checklist) which skills and MCP servers the new session gets, and saves the choice per
+`oc --pick` asks (gum) for a role (master prompt: coder, reviewer, writer, translator, researcher) and which skills and MCP servers the new session gets, and saves the choice per
 session; `oc --pick -c` or `oc --pick -s ID` brings it back without asking. `oc --profile lean` is the fixed
 alternative (a saved overlay with `desktop` and `ops` agents). Details and measurements: `docs/OC-SKILLS-MCP.md`.

@@ -1,0 +1,160 @@
+#!/usr/bin/env bash
+# opencode-local-gate installer (self-extracting). Run: bash opencode-local-gate-VERSION.run [--help]
+# It checks the system, shows what it found and what it can do, and only does what you pick.
+set -uo pipefail
+VERSION="@VERSION@"
+LLAMA_SWAP_TAG="v284"; LLAMA_SWAP_VER="284"
+LOG="${XDG_STATE_HOME:-$HOME/.local/state}/oc/installer.log"
+BOLD=$'\e[1m'; DIM=$'\e[2m'; RED=$'\e[31m'; GRN=$'\e[32m'; YEL=$'\e[33m'; RST=$'\e[0m'
+[ -t 1 ] || { BOLD=; DIM=; RED=; GRN=; YEL=; RST=; }
+
+usage() { cat <<EOF
+opencode-local-gate $VERSION installer
+
+  bash $0            interactive: check the system, pick what to install, confirm
+  bash $0 --check    only show what was found, change nothing
+  bash $0 --yes      install the recommended set without questions
+  bash $0 --extract DIR   unpack the files to DIR and stop
+  bash $0 --list     list the files inside
+EOF
+}
+
+payload() { sed '1,/^__PAYLOAD_BELOW__$/d' "$0" | base64 -d; }
+say() { printf '%s\n' "$*"; printf '%s %s\n' "$(date -Is)" "$*" >> "$LOG" 2>/dev/null || true; }
+ok() { printf '  %s✓%s %s\n' "$GRN" "$RST" "$*"; }
+no() { printf '  %s✗%s %s\n' "$RED" "$RST" "$*"; }
+note() { printf '  %s-%s %s\n' "$YEL" "$RST" "$*"; }
+have() { command -v "$1" >/dev/null 2>&1; }
+
+case "${1:-}" in
+  -h|--help) usage; exit 0 ;;
+  --list) payload | tar -tz; exit ;;
+  --extract) [ -n "${2:-}" ] || { usage; exit 2; }; mkdir -p "$2" && payload | tar -xz -C "$2" && echo "extracted to $2"; exit ;;
+esac
+[ "$(id -u)" = 0 ] && { echo "Run this as your normal user, not root. It asks for sudo only to install packages."; exit 1; }
+mkdir -p "$(dirname "$LOG")"
+
+# ---- 1. what is this system -------------------------------------------------------------------------------
+. /etc/os-release 2>/dev/null || true
+OS_ID="${ID:-unknown}"; OS_LIKE="${ID_LIKE:-}"; OS_NAME="${PRETTY_NAME:-unknown}"
+IS_ARCH=0; case " $OS_ID $OS_LIKE " in *" arch "*) IS_ARCH=1 ;; esac
+IS_OMARCHY=0; { have omarchy && [ -d "$HOME/.config/omarchy" ]; } && IS_OMARCHY=1
+ARCH="$(uname -m)"
+GPU="none found"; VRAM=""
+if have nvidia-smi; then GPU="$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | head -1)"
+  VRAM="$(nvidia-smi --query-gpu=memory.total --format=csv,noheader 2>/dev/null | head -1)"; fi
+RAM_GB="$(awk '/MemTotal/ {printf "%d", $2/1048576}' /proc/meminfo)"
+
+echo
+echo "${BOLD}opencode-local-gate $VERSION${RST}"
+echo
+echo "${BOLD}System${RST}"
+note "OS: $OS_NAME ($ARCH)$([ $IS_OMARCHY = 1 ] && [[ "$OS_NAME" != *Omarchy* ]] && echo ', Omarchy')"
+note "GPU: $GPU${VRAM:+, $VRAM}"
+note "RAM: ${RAM_GB} GB"
+[ "$ARCH" = x86_64 ] || { no "only x86_64 is supported for now"; exit 1; }
+[ "$RAM_GB" -lt 48 ] && note "${YEL}Strata with Qwen4-35B-A3B uses about 52 GB of RAM; smaller models still work through llama.cpp${RST}"
+
+echo
+echo "${BOLD}Tools${RST}"
+MISSING_PKGS=()
+chk() { # name, command, arch package
+  if have "$2"; then ok "$1"; else no "$1 (missing)"; [ -n "$3" ] && MISSING_PKGS+=("$3"); fi; }
+chk "python 3" python3 python
+chk "curl" curl curl
+chk "flock" flock util-linux
+chk "gum (menus, oc --pick)" gum gum
+chk "opencode" opencode opencode
+if have systemctl && systemctl --user show-environment >/dev/null 2>&1; then ok "systemd user session"; else no "systemd user session (required)"; fi
+HAVE_SWAP=0; { have llama-swap || [ -x "$HOME/.local/bin/llama-swap" ]; } && HAVE_SWAP=1
+[ $HAVE_SWAP = 1 ] && ok "llama-swap" || no "llama-swap (missing)"
+HAVE_STRATA=0; { have strata || [ -x "$HOME/.local/bin/strata" ]; } && HAVE_STRATA=1
+[ $HAVE_STRATA = 1 ] && ok "Strata" || note "Strata not installed (optional: the fast engine; llama.cpp works too)"
+have llama-server && ok "llama-server (llama.cpp)" || note "llama-server not on PATH (optional)"
+[ -f "$HOME/.local/bin/oc" ] && note "oc is already installed: this will update it (your role prompts are kept)"
+
+[ "${1:-}" = --check ] && exit 0
+
+# ---- 2. what to do ----------------------------------------------------------------------------------------
+declare -A DESC
+STEPS=()
+if [ ${#MISSING_PKGS[@]} -gt 0 ]; then
+  if [ $IS_ARCH = 1 ]; then STEPS+=(pkgs); DESC[pkgs]="Install packages with pacman: ${MISSING_PKGS[*]} (asks for sudo)"
+  else STEPS+=(pkghint); DESC[pkghint]="Show which packages to install for ${MISSING_PKGS[*]} (this system: no automatic install yet)"; fi
+fi
+[ $HAVE_SWAP = 0 ] && { STEPS+=(swap); DESC[swap]="Install llama-swap $LLAMA_SWAP_TAG to ~/.local/bin (GitHub release, checksum verified)"; }
+[ $HAVE_STRATA = 0 ] && { STEPS+=(strata); DESC[strata]="Install Strata with its official signed installer (models are downloaded later)"; }
+STEPS+=(core); DESC[core]="Install oc (gate · llama-swap config · systemd user units · strata-ask · profiles · role prompts)"
+if [ $IS_OMARCHY = 1 ]; then
+  STEPS+=(widget); DESC[widget]="Omarchy bar widget (local.oc)"
+  grep -q '"local.oc"' "$HOME/.config/omarchy/shell.json" 2>/dev/null || { STEPS+=(bar); DESC[bar]="Put the widget on the bar (right side)"; }
+fi
+
+DEFAULT=(); for s in "${STEPS[@]}"; do [ "$s" != strata ] && DEFAULT+=("$s"); done
+echo
+if [ "${1:-}" = --yes ]; then CHOSEN=("${DEFAULT[@]}")
+else
+  echo "${BOLD}What should I do?${RST}"
+  if have gum; then
+    labels=(); sel=(); for s in "${STEPS[@]}"; do DESC[$s]="${DESC[$s]//,/ }"; labels+=("${DESC[$s]}"); done
+    for s in "${DEFAULT[@]}"; do sel+=("${DESC[$s]//,/ }"); done   # gum splits --selected on commas
+    IFS=$'\n' picked=($(gum choose --no-limit --height 12 --header "space toggles, enter confirms" \
+      --selected "$(IFS=,; echo "${sel[*]}")" "${labels[@]}")) || { echo "cancelled"; exit 1; }
+    CHOSEN=(); for s in "${STEPS[@]}"; do for p in "${picked[@]}"; do [ "$p" = "${DESC[$s]}" ] && CHOSEN+=("$s"); done; done
+  else
+    CHOSEN=(); i=1
+    for s in "${STEPS[@]}"; do
+      d=n; for x in "${DEFAULT[@]}"; do [ "$x" = "$s" ] && d=y; done
+      read -r -p "  $i) ${DESC[$s]}? [$( [ $d = y ] && echo Y/n || echo y/N )] " a; a="${a:-$d}"
+      case "$a" in [Yy]*) CHOSEN+=("$s") ;; esac; i=$((i+1))
+    done
+  fi
+fi
+[ ${#CHOSEN[@]} -eq 0 ] && { echo "nothing chosen, nothing changed"; exit 0; }
+
+echo; echo "${BOLD}Plan${RST}"; for s in "${CHOSEN[@]}"; do note "${DESC[$s]}"; done
+if [ "${1:-}" != --yes ]; then
+  if have gum; then gum confirm "Go ahead?" || { echo "cancelled, nothing changed"; exit 1; }
+  else read -r -p "Go ahead? [y/N] " a; case "$a" in [Yy]*) ;; *) echo "cancelled, nothing changed"; exit 1 ;; esac; fi
+fi
+
+# ---- 3. do it ---------------------------------------------------------------------------------------------
+WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
+payload | tar -xz -C "$WORK" || { no "could not unpack the payload"; exit 1; }
+SRC="$WORK/opencode-local-gate"
+fail() { no "$*"; echo "log: $LOG"; exit 1; }
+
+for s in "${CHOSEN[@]}"; do
+  echo; say "${BOLD}== ${DESC[$s]}${RST}"
+  case "$s" in
+    pkgs) sudo pacman -S --needed "${MISSING_PKGS[@]}" || fail "pacman failed" ;;
+    pkghint) note "install these with your package manager: ${MISSING_PKGS[*]}"
+             note "opencode: see https://opencode.ai/docs  gum: https://github.com/charmbracelet/gum" ;;
+    swap)
+      t="llama-swap_${LLAMA_SWAP_VER}_linux_amd64.tar.gz"; u="https://github.com/mostlygeek/llama-swap/releases/download/$LLAMA_SWAP_TAG"
+      curl -fsSL -o "$WORK/$t" "$u/$t" && curl -fsSL -o "$WORK/sums" "$u/llama-swap_${LLAMA_SWAP_VER}_checksums.txt" || fail "download failed"
+      (cd "$WORK" && grep " $t\$" sums | sha256sum -c -) || fail "checksum mismatch"
+      mkdir -p "$WORK/ls" "$HOME/.local/bin" && tar -xzf "$WORK/$t" -C "$WORK/ls" && install -m 755 "$WORK/ls/llama-swap" "$HOME/.local/bin/llama-swap" || fail "install failed"
+      ok "llama-swap $("$HOME/.local/bin/llama-swap" --version 2>/dev/null | head -1)" ;;
+    strata)
+      curl -fsSL -o "$WORK/strata-install.sh" https://github.com/Niko1221/Strata/releases/latest/download/install.sh || fail "download failed"
+      note "running Strata's installer (it verifies its own signature)"
+      sh "$WORK/strata-install.sh" || fail "Strata installer failed"
+      note "then download a model once, e.g.: strata launch --model GSQ-RCO-Q3_K_XXS (see oc/README.md)" ;;
+    core) OC_NO_WIDGET=1 bash "$SRC/oc/install.sh" || fail "oc install failed"
+          D="$HOME/.local/share/opencode-local-gate"; rm -rf "$D"; mkdir -p "$D" && cp -r "$SRC/examples" "$SRC/docs" "$SRC/README.md" "$D/" \
+            && ok "examples and docs in $D" ;;
+    widget) mkdir -p "$HOME/.config/omarchy/plugins" && rm -rf "$HOME/.config/omarchy/plugins/local.oc" \
+              && cp -r "$SRC/oc/omarchy-plugin/local.oc" "$HOME/.config/omarchy/plugins/" && ok "widget installed" || fail "widget copy failed" ;;
+    bar) omarchy bar put local.oc --section right && ok "on the bar" || note "could not put it on the bar; run: omarchy bar put local.oc --section right" ;;
+  esac
+done
+
+echo
+echo "${BOLD}Done.${RST}"
+note "edit ~/.config/llama-swap/config.yaml so the model entries point at your files"
+note "add the provider from ~/.local/share/opencode-local-gate/examples/opencode.provider-example.json to your opencode config"
+note "then run: oc   (or oc --pick to choose a role, skills and MCP servers)"
+note "log: $LOG"
+exit 0
+__PAYLOAD_BELOW__

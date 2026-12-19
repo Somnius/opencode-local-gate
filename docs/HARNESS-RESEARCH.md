@@ -172,22 +172,10 @@ is a usage counter `agent-browser-use` in Orca's data file [local]. Vercel's rea
   (`orca-ide skills get computer-use`, `agent-browser skills get core`) [local][src].
 - **Codex skills:** docs page redirected, not read [unknown].
 
-### Skills on this machine, by use
-- **Coding / review:** code-smells, functional-design, sicp, risk-kiss-plan. The same file is also in
-  `~/.agents/skills/plan`, so opencode lists it twice (ids `plan` and `risk-kiss-plan`); `~/.agents/skills` repeats 17
-  of the `~/.claude/skills` entries [measured]. Claude Code plugins floorplan, typesafe-ai and i-have-adhd live in the
-  plugin cache and are not seen by opencode [measured]. opencode adds built-in `opencode` and `report` skills [measured].
-- **Desktop (Omarchy):** omarchy, omarchy-contribute, omarchy-diagnose-crash, omarchy-make-app, omarchy-make-game,
-  omarchy-make-plugin, omarchy-make-theme, superwhisper.
-- **Computer use / orchestration:** orca-computer-use, orchestration (Orca workers).
-- **Ops:** opencode-spinner (also an MCP server), pinokio, gepeto.
-- **Notifications:** tg-notif.
-- **Claude-app skills synced by Claude Code into `~/.claude/skills/synced/`** (16: docs, docx, pdf, pptx, xlsx,
-  chrome-browser, built-in-browser, computer-use, android-widget-builder, iphone-widget-builder, google-workspace, deep-research,
-  morning, import-memory, skill-creator, semantic-be). They target Claude's own tools and connectors; opencode lists
-  them to the local model anyway [measured].
-- **opencode plugin Ponytail:** 6 `ponytail*` skills plus a 2.8k-character prompt section that the lean profile
-  still includes [measured]. In total opencode lists 43 skills to the local model in the live setup [measured].
+### Skills seen by opencode in the measured setup
+- About 43 skills were listed to the local model: the user's own skills folders, a set of app skills synced into
+  `~/.claude/skills/synced/`, two opencode built-ins (`opencode`, `report`) and six from an opencode plugin. The
+  same skill installed in two folders is listed twice under two ids [measured].
 
 ## 4. Measured here: what opencode sends to the local model
 

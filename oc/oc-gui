@@ -3,7 +3,7 @@
 set -uo pipefail
 command -v zenity >/dev/null || { echo "oc-gui needs zenity" >&2; exit 1; }
 TERM_CMD="${OC_TERMINAL:-kitty --class opencode-local}"
-DIR="${OC_DIR:-$HOME/dev/local-llm-work}"
+DIR="${OC_DIR:-$(d=$(head -n1 ~/.config/oc/workdir 2>/dev/null); [ -d "$d" ] && echo "$d" || echo "$HOME")}"
 while true; do
   st=$(oc status 2>&1)
   choice=$(zenity --list --title="oc: local opencode" --width=560 --height=420 \

@@ -10,9 +10,13 @@ install -m 755 "$here/strata-serve" ~/.local/lib/oc/strata-serve
 install -m 755 "$here/oc-ask.py" ~/.local/lib/oc/oc-ask.py
 install -m 755 "$here/oc-pick.py" ~/.local/lib/oc/oc-pick.py
 mkdir -p ~/.config/oc/profiles && install -m 644 "$here"/profiles/*.json ~/.config/oc/profiles/
+# role prompts for oc --pick; existing ones are kept, so your edits survive a reinstall
+mkdir -p ~/.config/oc/prompts && for f in "$here"/profiles/prompts/*.md; do [ -e ~/.config/oc/prompts/"$(basename "$f")" ] || install -m 644 "$f" ~/.config/oc/prompts/; done
 printf '#!/bin/sh\nexec oc ask "$@"\n' > ~/.local/bin/strata-ask && chmod 755 ~/.local/bin/strata-ask
-[ -f ~/.config/llama-swap/config.yaml ] && cp ~/.config/llama-swap/config.yaml ~/.config/llama-swap/config.yaml.bak-$(date +%s)
-install -m 644 "$here/llama-swap.yaml" ~/.config/llama-swap/config.yaml
+# the llama-swap config is yours once installed: a reinstall writes the shipped one next to it, never over it
+if [ -f ~/.config/llama-swap/config.yaml ]; then install -m 644 "$here/llama-swap.yaml" ~/.config/llama-swap/config.yaml.shipped
+  echo "kept your ~/.config/llama-swap/config.yaml (the shipped one is config.yaml.shipped)"
+else install -m 644 "$here/llama-swap.yaml" ~/.config/llama-swap/config.yaml; fi
 install -m 644 "$here/systemd/llama-swap.service" "$here/systemd/oc-gate.service" ~/.config/systemd/user/
 mkdir -p ~/.local/share/applications && install -m 644 "$here/oc-gui.desktop" ~/.local/share/applications/
 systemctl --user daemon-reload
@@ -22,7 +26,7 @@ systemctl --user enable oc-gate.service llama-swap.service   # up at login; they
 echo "installed. Start with: oc"
 
 # Omarchy only: a bar widget (Quickshell) for oc. Put it on the bar with: omarchy bar put local.oc --section right
-if command -v omarchy >/dev/null && [ -d ~/.config/omarchy ]; then
+if [ "${OC_NO_WIDGET:-}" != 1 ] && command -v omarchy >/dev/null && [ -d ~/.config/omarchy ]; then
   mkdir -p ~/.config/omarchy/plugins && rm -rf ~/.config/omarchy/plugins/local.oc
   cp -r "$here/omarchy-plugin/local.oc" ~/.config/omarchy/plugins/
 fi
