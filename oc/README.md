@@ -8,7 +8,7 @@ one's whole task is done, not just its current request.
 Built for one 16 GB GPU (RTX 4080 SUPER) with 62 GB of RAM, where only one model fits at a time.
 
 ```
-opencode ──> oc-gate :8090 ──> llama-swap :8091 ──> Strata (Qwen4-35B-A3B Q3_K_XXS)     default
+opencode ──> oc-gate :6262 ──> llama-swap :6263 ──> Strata (Qwen4-35B-A3B Q3_K_XXS)     default
              one session        one model at a time,  llama-server (Qwen3.8-27B, 96k)
              at a time          starts on demand      llama-server (Qwen4-35B-A3B Unsloth Q3_K_XL)
 ```
@@ -124,7 +124,7 @@ idle), so a plain `opencode` with the `local/...` default also works; the model 
   (`oc --native`) needs a real terminal. The native client's bundled server did complete a task through `oc`.
 - `install.sh` restarts running services, which unloads a loaded model.
 - Back-to-back sessions (scripts, evals) each wait the 45 s idle release after the previous one. Time models
-  against llama-swap directly (port 8091) instead.
+  against llama-swap directly (port 6263) instead.
 
 ## Bypass
 

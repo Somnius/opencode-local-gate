@@ -260,7 +260,7 @@
     "local": {
       "package": "@opencode-ai/ai/providers/openai-compatible",
       "settings": {
-        "baseURL": "http://127.0.0.1:8090/v1",
+        "baseURL": "http://127.0.0.1:6262/v1",
         "headerTimeout": 7200000
       },
       "models": {

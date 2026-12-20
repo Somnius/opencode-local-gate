@@ -14,7 +14,7 @@
 #   oc log                     follow the logs
 #
 # How it fits together:
-#   opencode -> oc-gate :8090 (one session at a time) -> llama-swap :8091 (one model at a time, starts on demand)
+#   opencode -> oc-gate :6262 (one session at a time) -> llama-swap :6263 (one model at a time, starts on demand)
 #   -> Strata / llama-server on a port llama-swap picks.
 # Sessions: every running oc holds a shared lock on $STATE/sessions.lock for its whole life. When one exits it tries
 # to take the lock exclusively; only the last one gets it. It then starts a detached reaper that waits until the gate
@@ -24,8 +24,8 @@ set -uo pipefail
 
 STATE="$HOME/.local/state/oc"   # fixed: the systemd units log here too
 LOCK="$STATE/sessions.lock"
-GATE="http://127.0.0.1:8090"
-SWAP="http://127.0.0.1:8091"
+GATE="http://127.0.0.1:6262"
+SWAP="http://127.0.0.1:6263"
 OPENCODE="${OC_OPENCODE:-opencode}"
 NATIVE="${OC_NATIVE:-opencode-native}"
 mkdir -p "$STATE"

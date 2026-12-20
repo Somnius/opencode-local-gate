@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Real-GPU tests for the oc stack (oc-gate :8090 -> llama-swap :8091 -> Strata / llama-server).
+# Real-GPU tests for the oc stack (oc-gate :6262 -> llama-swap :6263 -> Strata / llama-server).
 # Needs the services installed (oc/install.sh) and the GPU free. Takes 15-30 minutes. Log: $OUT
 set -uo pipefail
 OUT=${OUT:-/tmp/oc-test-$(date +%s)}; mkdir -p "$OUT"; OUT=$(cd "$OUT" && pwd)
-GATE=http://127.0.0.1:8090; SWAP=http://127.0.0.1:8091
+GATE=http://127.0.0.1:6262; SWAP=http://127.0.0.1:6263
 PASS=0; FAIL=0
 cpu_idle() { top -bn2 -d 1 | awk '/^%Cpu/{v=$8} END{print int(v)}'; }
 load_note() { echo "   [load $(cut -d' ' -f1-3 /proc/loadavg), CPU idle $(cpu_idle)%, docker $(docker ps -q 2>/dev/null | wc -l)]" | tee -a "$OUT/results.txt"; }

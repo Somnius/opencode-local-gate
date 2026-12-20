@@ -11,7 +11,7 @@ model is unloaded after the last user, like an opencode session). It queues behi
 """
 import argparse, json, os, sys, time, urllib.error, urllib.request
 
-GATE = os.environ.get("OC_GATE", "http://127.0.0.1:8090")
+GATE = os.environ.get("OC_GATE", "http://127.0.0.1:6262")
 
 
 def main():

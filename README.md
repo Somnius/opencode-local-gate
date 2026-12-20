@@ -21,7 +21,7 @@ which is the whole reason this exists.
 ## How it fits together
 
 ```
- opencode ──▶ oc-gate :8090 ──▶ llama-swap :8091 ──▶ Strata      Qwen4-35B-A3B Q3_K_XXS   (default)
+ opencode ──▶ oc-gate :6262 ──▶ llama-swap :6263 ──▶ Strata      Qwen4-35B-A3B Q3_K_XXS   (default)
  opencode ─┘   one task at a      one model at a       Strata      NemoChonk-Nano-95B-A7B
  strata-ask ┘  time, the rest     time, started on     llama.cpp   any GGUF you add
                wait their turn    demand, stopped
@@ -126,9 +126,9 @@ Strata and/or llama.cpp with your model files.
 The easy way is the one-file installer from the [releases page](https://github.com/Somnius/opencode-local-gate/releases):
 
 ```
-bash opencode-local-gate-0.1.0.run            # checks the system, shows a menu, asks before doing anything
-bash opencode-local-gate-0.1.0.run --check    # only show what it found
-bash opencode-local-gate-0.1.0.run --extract DIR   # just unpack the files
+bash opencode-local-gate-0.2.1.run            # checks the system, shows a menu, asks before doing anything
+bash opencode-local-gate-0.2.1.run --check    # only show what it found
+bash opencode-local-gate-0.2.1.run --extract DIR   # just unpack the files
 ```
 
 It looks at the OS, GPU, RAM and which tools you already have, then offers only the steps you need: packages

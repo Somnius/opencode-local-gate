@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """oc-gate: one opencode session at a time in front of llama-swap.
 
-Listens on GATE_LISTEN (default 127.0.0.1:8090) and forwards everything to UPSTREAM (default http://127.0.0.1:8091,
+Listens on GATE_LISTEN (default 127.0.0.1:6262) and forwards everything to UPSTREAM (default http://127.0.0.1:6263,
 llama-swap). Inference requests (POST to a path ending in chat/completions, completions, completion, messages,
 responses, embeddings, infill or rerank, also under /upstream/<model>/...) are gated:
 
@@ -35,8 +35,8 @@ import threading
 import time
 import urllib.parse
 
-LISTEN = os.environ.get("GATE_LISTEN", "127.0.0.1:8090")
-UPSTREAM = urllib.parse.urlsplit(os.environ.get("UPSTREAM", "http://127.0.0.1:8091"))
+LISTEN = os.environ.get("GATE_LISTEN", "127.0.0.1:6262")
+UPSTREAM = urllib.parse.urlsplit(os.environ.get("UPSTREAM", "http://127.0.0.1:6263"))
 IDLE_RELEASE = float(os.environ.get("IDLE_RELEASE", "45"))
 MAX_HOLD = float(os.environ.get("MAX_HOLD", "1800"))
 UPSTREAM_TIMEOUT = float(os.environ.get("UPSTREAM_TIMEOUT", "3600"))

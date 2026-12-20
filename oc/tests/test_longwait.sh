@@ -3,7 +3,7 @@
 # waits behind it. Pass: B exits 0 and gets the gate about IDLE_RELEASE after HOLD's last request.
 # Needs the stack installed and the GPU free. Takes HOLD_S + about 2 minutes.
 set -uo pipefail
-HOLD_S=${HOLD_S:-420}; GATE=http://127.0.0.1:8090; L=$HOME/.local/state/oc/oc-gate.log
+HOLD_S=${HOLD_S:-420}; GATE=http://127.0.0.1:6262; L=$HOME/.local/state/oc/oc-gate.log
 OUT=${OUT:-$(mktemp -d)}; mkdir -p "$OUT/b"; n0=$(wc -l < "$L")
 req() { curl -s -m 600 -o /dev/null -w '%{http_code}' $GATE/v1/chat/completions -H 'content-type: application/json' \
   -H 'x-opencode-session: HOLD' -d '{"model":"strata-qwen4","messages":[{"role":"user","content":"Say OK."}],"max_tokens":20}'; }

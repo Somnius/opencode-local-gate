@@ -143,6 +143,12 @@ for s in "${CHOSEN[@]}"; do
       sh "$WORK/strata-install.sh" || fail "Strata installer failed"
       note "then download a model once, e.g.: strata launch --model GSQ-RCO-Q3_K_XXS (see oc/README.md)" ;;
     core) OC_NO_WIDGET=1 bash "$SRC/oc/install.sh" || fail "oc install failed"
+          # 0.2.1 moved the gate 8090 -> 6262 and llama-swap 8091 -> 6263: fix opencode configs from older installs
+          for f in "$HOME/.config/opencode/opencode.json" "$HOME/.config/opencode/opencode.jsonc"; do
+            [ -f "$f" ] && grep -qE '127\.0\.0\.1:809[01]' "$f" && cp "$f" "$f.bak-ports" \
+              && sed -i -E 's/127\.0\.0\.1:8090/127.0.0.1:6262/g; s/127\.0\.0\.1:8091/127.0.0.1:6263/g' "$f" \
+              && ok "moved $f to the new ports (backup: $f.bak-ports)"
+          done
           D="$HOME/.local/share/opencode-local-gate"; rm -rf "$D"; mkdir -p "$D" && cp -r "$SRC/examples" "$SRC/docs" "$SRC/README.md" "$D/" \
             && ok "examples and docs in $D" ;;
     tty) command -v kmscon >/dev/null || note "kmscon is not installed: oc tty will use the plain console (sudo pacman -S kmscon for proper fonts)"

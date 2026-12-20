@@ -2,7 +2,7 @@
 # Interleaved speed comparison through the oc chain: strata-qwen4 vs strata-qwen4-kqp (STRATA_KQP_CUDA_FAST=1).
 # Short prompt (600 tokens out) and a ~16k-token prompt with a unique first line per request (no prefix cache).
 set -uo pipefail
-G=http://127.0.0.1:8090/v1/chat/completions
+G=http://127.0.0.1:6262/v1/chat/completions
 LONG=$(dirname "$0")/../../scratch/tools/long.json
 for r in 1 2 3; do for m in strata-qwen4 strata-qwen4-kqp; do
   s=$(curl -s -m 900 $G -H 'content-type: application/json' -H "x-opencode-session: bench" -d "{\"model\":\"$m\",\"messages\":[{\"role\":\"user\",\"content\":\"Write a 300-word story about a lighthouse. ($r)\"}],\"max_tokens\":600}")
