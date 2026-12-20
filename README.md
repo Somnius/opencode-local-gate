@@ -60,8 +60,8 @@ which is the whole reason this exists.
 
 ```
 # grab the installer from the releases page, then:
-bash opencode-local-gate-0.2.3.run --check   # look only: OS, GPU, RAM, what you already have
-bash opencode-local-gate-0.2.3.run           # menu, plan, asks before doing anything
+bash opencode-local-gate-0.2.4.run --check   # look only: OS, GPU, RAM, what you already have
+bash opencode-local-gate-0.2.4.run           # menu, plan, asks before doing anything
 oc                                           # first message loads the model (15-30 s), then full speed
 ```
 
@@ -222,9 +222,9 @@ Strata and/or llama.cpp with your model files.
 The easy way is the one-file installer from the [releases page](https://github.com/Somnius/opencode-local-gate/releases):
 
 ```
-bash opencode-local-gate-0.2.3.run            # checks the system, shows a menu, asks before doing anything
-bash opencode-local-gate-0.2.3.run --check    # only show what it found
-bash opencode-local-gate-0.2.3.run --extract DIR   # just unpack the files
+bash opencode-local-gate-0.2.4.run            # checks the system, shows a menu, asks before doing anything
+bash opencode-local-gate-0.2.4.run --check    # only show what it found
+bash opencode-local-gate-0.2.4.run --extract DIR   # just unpack the files
 ```
 
 It looks at the OS, GPU, RAM and which tools you already have, then offers only the steps you need: packages
