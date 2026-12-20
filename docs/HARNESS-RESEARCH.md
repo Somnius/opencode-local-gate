@@ -137,6 +137,11 @@ not copied here. Sources are listed in section 5.
 ## 3. Skills and computer-use tooling, by harness and use
 
 ### Desktop computer use
+
+**This repo's own option:** [`cu/`](../cu/) drives apps in a headless X11 or Wayland sandbox with a local vision
+model through the gate. Holo-3.1-9B scored 30/30 on both; details and the other attempts are in
+[COMPUTER-USE.md](COMPUTER-USE.md). The table below is the rest of the field.
+
 | Tool | Harness / vendor | Interface | Linux / Wayland | Local model via oc |
 |---|---|---|---|---|
 | Computer use tool (`computer_toolset_20260801`, 17 actions) | Anthropic API | API tool | executor's choice | no (Claude-trained) [doc] |

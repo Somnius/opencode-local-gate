@@ -60,8 +60,8 @@ which is the whole reason this exists.
 
 ```
 # grab the installer from the releases page, then:
-bash opencode-local-gate-0.2.2.run --check   # look only: OS, GPU, RAM, what you already have
-bash opencode-local-gate-0.2.2.run           # menu, plan, asks before doing anything
+bash opencode-local-gate-0.2.3.run --check   # look only: OS, GPU, RAM, what you already have
+bash opencode-local-gate-0.2.3.run           # menu, plan, asks before doing anything
 oc                                           # first message loads the model (15-30 s), then full speed
 ```
 
@@ -113,7 +113,7 @@ Only one is loaded at a time; switching unloads the other.
 | `strata-qwen4` | Qwen4-35B-A3B GSQ-RCO-Q3_K_XXS | Strata | 64k | **The default.** ~220 tok/s, 48/48. |
 | `strata-qwen4-vision` | same, plus its picture reader (on the CPU) | Strata | 64k | Reads images: 14/14 on my image tests. |
 | `strata-nemochonk` | Mistral 5 Nano (NemoChonk-Nano-95B-A7B) Compact | Strata | 64k | Stronger on paper, ~70 tok/s, 48/48. |
-| `strata-nemochonk-vision` | same, plus its picture reader | Strata | 64k | Broken in Strata 0.2.35 (every image request fails, upstream issue #10328). |
+| `strata-nemochonk-vision` | same, plus its picture reader | Strata | 64k | Broken in Strata 0.2.35 (every image request fails, upstream issue [#10328](https://github.com/Niko1221/Strata/issues/10328); fixed by PR [#10332](https://github.com/Niko1221/Strata/pull/10332), 14/14 when I built it). |
 | `muse15` | Muse Glimmer 1.5 30B UD-IQ3_XXS + DFlash-2 drafter | llama.cpp | 32k | 100-142 tok/s with the drafter, 47/48. The drafter only fits with 32k and an 8-bit KV cache. |
 | `cascade3` | Nemotron-Labs Cascade-3 30B-A3B | llama.cpp | 64k | ~76 tok/s, 43/48. |
 | `holo31` | Holo-3.1-9B + vision projector | llama.cpp | 32k | Small computer-use model, answers click points on a 0-1000 grid. 13/14. |
@@ -208,7 +208,7 @@ cu/sandbox.sh stop all
 
 It also works from inside an opencode session: the model runs `cu.py` as a shell command (with
 `CU_JOIN_HOLDER=1`, so it uses the session's own turn at the gate). [`cu/SKILL.md`](cu/SKILL.md) is a ready skill
-file for agents that read skills.
+file for agents that read skills, and [`docs/COMPUTER-USE.md`](docs/COMPUTER-USE.md) has the details.
 
 ## Install
 
@@ -218,9 +218,9 @@ Strata and/or llama.cpp with your model files.
 The easy way is the one-file installer from the [releases page](https://github.com/Somnius/opencode-local-gate/releases):
 
 ```
-bash opencode-local-gate-0.2.2.run            # checks the system, shows a menu, asks before doing anything
-bash opencode-local-gate-0.2.2.run --check    # only show what it found
-bash opencode-local-gate-0.2.2.run --extract DIR   # just unpack the files
+bash opencode-local-gate-0.2.3.run            # checks the system, shows a menu, asks before doing anything
+bash opencode-local-gate-0.2.3.run --check    # only show what it found
+bash opencode-local-gate-0.2.3.run --extract DIR   # just unpack the files
 ```
 
 It looks at the OS, GPU, RAM and which tools you already have, then offers only the steps you need: packages
@@ -266,6 +266,8 @@ oc/tests/test_stack.sh             # 18 checks on the real GPU: cold start, shar
   per agent, with the measurements.
 - [`docs/HARNESS-RESEARCH.md`](docs/HARNESS-RESEARCH.md): how other coding agents build their prompts and load
   tools, skills and MCP servers, and which computer-use and browser tools work with a local model.
+- [`docs/COMPUTER-USE.md`](docs/COMPUTER-USE.md): computer use with local models: the sandbox results, what didn't
+  work, picture tests, and how NVIDIA's NOCA would fit.
 - [`cu/SKILL.md`](cu/SKILL.md): the computer-use sandbox, commands, models and results.
 - [`eval/`](eval/): the coding tasks and the runner.
 
