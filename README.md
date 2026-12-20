@@ -15,6 +15,7 @@
   <a href="#models-i-run">Models</a> ·
   <a href="#numbers-from-my-machine">Numbers</a> ·
   <a href="#oc-tty-no-desktop-at-all">oc tty</a> ·
+  <a href="#computer-use-with-a-local-model">Computer use</a> ·
   <a href="#install">Install</a> ·
   <a href="#docs">Docs</a>
 </p>
@@ -179,6 +180,36 @@ installer offers them as an opt-in step, or run `oc/tty/install-root.sh`. Tested
 desktop kept running (tty2 opens, `d` comes back to a drawn desktop). The full logout run is new, so try it once when
 you have nothing open that you care about.
 
+## Computer use with a local model
+
+`cu/` lets a local vision model drive GUI apps in a headless sandbox, so nothing opens on your desktop and your
+mouse is never touched. The model only points (`click(x,y)` on a 0-1000 grid); the harness turns that into a real
+click.
+
+- **X11:** `Xvfb` + `xdotool`. **Wayland:** headless sway + a tiny virtual-pointer helper (`cu-vptr-hold`).
+  `cu/build-tools.sh` builds both without root.
+- **Models:** `holo31` (Holo-3.1-9B on llama.cpp) or `strata-qwen4-vision` (Strata Qwen4 with its picture reader),
+  through the same gate, so it queues and unloads like everything else.
+
+| Model | X11 | Wayland |
+|---|---|---|
+| Holo-3.1-9B | **30/30** | **30/30** |
+| Strata Qwen4 + picture reader | 20/30 | 13/30 |
+
+Three small tasks (click the named button, tick the named checkbox and submit, type into a box and submit), 10 runs
+each with random labels. Holo takes about 3-8 s a task. Qwen4's misses are aim errors, mostly up or down.
+
+```sh
+cu/sandbox.sh start x11
+DISPLAY=:5 GDK_BACKEND=x11 some-gtk-app &
+cu/cu.py --backend x11 --model holo31 click "the Save button"
+cu/sandbox.sh stop all
+```
+
+It also works from inside an opencode session: the model runs `cu.py` as a shell command (with
+`CU_JOIN_HOLDER=1`, so it uses the session's own turn at the gate). [`cu/SKILL.md`](cu/SKILL.md) is a ready skill
+file for agents that read skills.
+
 ## Install
 
 You need opencode 2.6+, [llama-swap](https://github.com/mostlygeek/llama-swap), Python 3, `gum` for `--pick`, and
@@ -235,6 +266,7 @@ oc/tests/test_stack.sh             # 18 checks on the real GPU: cold start, shar
   per agent, with the measurements.
 - [`docs/HARNESS-RESEARCH.md`](docs/HARNESS-RESEARCH.md): how other coding agents build their prompts and load
   tools, skills and MCP servers, and which computer-use and browser tools work with a local model.
+- [`cu/SKILL.md`](cu/SKILL.md): the computer-use sandbox, commands, models and results.
 - [`eval/`](eval/): the coding tasks and the runner.
 
 The charts are SVGs built by `docs/img/make_charts.py` (standard library only). The terminal pictures are real
