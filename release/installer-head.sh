@@ -155,7 +155,9 @@ for s in "${CHOSEN[@]}"; do
     cu) D="$HOME/.local/share/opencode-local-gate"; mkdir -p "$D" && rm -rf "$D/cu" && cp -r "$SRC/cu" "$D/" || fail "cu copy failed"
         miss=(); for c in xdotool sway grim wtype import gcc wayland-scanner pkg-config curl gpg; do command -v "$c" >/dev/null || miss+=("$c"); done
         [ ${#miss[@]} -gt 0 ] && note "cu needs these too: ${miss[*]} (on Arch: xdotool sway grim wtype imagemagick gcc wayland)"
-        bash "$D/cu/build-tools.sh" && ok "Xvfb and cu-vptr-hold in ~/.local/bin" || note "cu/build-tools.sh failed: see its output; the X11 sandbox needs Xvfb, the Wayland one cu-vptr-hold"
+        opt=(); for c in chromium soffice dbus-run-session; do command -v "$c" >/dev/null || opt+=("$c"); done
+        [ ${#opt[@]} -gt 0 ] && note "the real-app eval (cu_hard_eval.py) also needs: ${opt[*]} (on Arch: chromium libreoffice-fresh dbus)"
+        bash "$D/cu/build-tools.sh" && ok "Xvfb, cu-vptr-hold and cu-vptr-scroll in ~/.local/bin" || note "cu/build-tools.sh failed: see its output; the X11 sandbox needs Xvfb, the Wayland one cu-vptr-hold and cu-vptr-scroll"
         k="$HOME/.config/opencode/skills/local-computer-use"; mkdir -p "$k" && sed "s|\"\$CU_DIR\"|$D/cu|g; s|\$CU_DIR|$D/cu|g" "$D/cu/SKILL.md" > "$k/SKILL.md" \
           && ok "cu in $D/cu, skill in $k" ;;
     tty) command -v kmscon >/dev/null || note "kmscon is not installed: oc tty will use the plain console (sudo pacman -S kmscon for proper fonts)"

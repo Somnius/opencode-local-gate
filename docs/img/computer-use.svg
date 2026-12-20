@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="170" viewBox="0 0 800 170" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<text x="16" y="28" font-size="17" font-weight="600" fill="#8b949e">Computer use on real apps: runs passed out of 48 (8 tasks x 3, X11 + Wayland)</text>
+<line x1="300.0" y1="48" x2="300.0" y2="124" stroke="#8b949e" stroke-opacity="0.25"/>
+<text x="300.0" y="142" font-size="11" fill="#8b949e" text-anchor="middle">0</text>
+<line x1="402.5" y1="48" x2="402.5" y2="124" stroke="#8b949e" stroke-opacity="0.25"/>
+<text x="402.5" y="142" font-size="11" fill="#8b949e" text-anchor="middle">20</text>
+<line x1="505.0" y1="48" x2="505.0" y2="124" stroke="#8b949e" stroke-opacity="0.25"/>
+<text x="505.0" y="142" font-size="11" fill="#8b949e" text-anchor="middle">40</text>
+<line x1="607.5" y1="48" x2="607.5" y2="124" stroke="#8b949e" stroke-opacity="0.25"/>
+<text x="607.5" y="142" font-size="11" fill="#8b949e" text-anchor="middle">60</text>
+<line x1="710.0" y1="48" x2="710.0" y2="124" stroke="#8b949e" stroke-opacity="0.25"/>
+<text x="710.0" y="142" font-size="11" fill="#8b949e" text-anchor="middle">80</text>
+<text x="290" y="77" font-size="13" fill="#8b949e" text-anchor="end">Holo4-35B-A3B, llama.cpp</text>
+<rect x="300" y="62" width="235.8" height="22" rx="3" fill="#e07a2f"/>
+<text x="543.8" y="77" font-size="12" fill="#8b949e">46 of 48</text>
+<text x="290" y="111" font-size="13" fill="#8b949e" text-anchor="end">Holo-3.1-9B, llama.cpp</text>
+<rect x="300" y="96" width="164.0" height="22" rx="3" fill="#7c8aa0"/>
+<text x="472.0" y="111" font-size="12" fill="#8b949e">32 of 48</text>
+<text x="16" y="160" font-size="11" fill="#8b949e">Chromium pages and LibreOffice Calc in a headless sandbox, judged by end state. Median per task: Holo4 ~72 s, Holo-3.1 ~39 s.</text></svg>

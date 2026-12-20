@@ -120,6 +120,18 @@ def clickxy(backend, x, y):
         run(backend, "swaymsg", "-q", "seat", "-", "cursor", "release", "button1")
 
 
+def scroll(backend, x, y, direction="down", clicks=5):
+    """Wheel-scroll at (x, y). X11: xdotool buttons 4/5. Wayland: wheel events from cu-vptr-scroll."""
+    btn = {"up": "4", "down": "5", "left": "6", "right": "7"}.get(direction, "5")
+    if backend == "x11":
+        return run(backend, "xdotool", "mousemove", str(x), str(y), "click", "--repeat", str(clicks), "--delay", "40", btn)
+    else:
+        # sway accepts `seat cursor press button5` but apps get no wheel event; a virtual pointer axis does work.
+        if direction in ("up", "down"):
+            return run(backend, "cu-vptr-scroll", str(x), str(y), "1600", "1000", str(clicks if direction == "down" else -clicks))
+        return run(backend, "wtype", "-k", "Right" if direction == "right" else "Left")
+
+
 def type_text(backend, text):
     if backend == "x11":
         run(backend, "xdotool", "type", "--delay", "30", text)
@@ -127,11 +139,35 @@ def type_text(backend, text):
         run(backend, "wtype", "-s", "200", "-d", "30", text)
 
 
+ALIAS = {"enter": "Return", "return": "Return", "esc": "Escape", "escape": "Escape", "tab": "Tab", "space": "space",
+         "backspace": "BackSpace", "del": "Delete", "delete": "Delete", "up": "Up", "down": "Down", "left": "Left",
+         "right": "Right", "home": "Home", "end": "End", "pageup": "Prior", "pgup": "Prior", "pagedown": "Next",
+         "pgdn": "Next", "insert": "Insert"}
+MODS = {"ctrl": "ctrl", "control": "ctrl", "alt": "alt", "shift": "shift", "super": "super", "win": "super",
+        "meta": "super", "cmd": "super"}
+
+
+def parse_key(k):
+    """'Ctrl+S' -> (['ctrl'], 's'); 'enter' -> ([], 'Return'); 'F5' stays 'F5'."""
+    parts = [p.strip() for p in k.replace(" ", "").split("+") if p.strip()] or [k]
+    mods = [MODS[p.lower()] for p in parts[:-1] if p.lower() in MODS]
+    last = parts[-1]
+    name = ALIAS.get(last.lower(), last.lower() if len(last) == 1 and mods else last)
+    return mods, name
+
+
 def key(backend, k):
+    mods, name = parse_key(k)
     if backend == "x11":
-        run(backend, "xdotool", "key", k)
-    else:
-        run(backend, "wtype", "-s", "200", "-k", k)
+        return run(backend, "xdotool", "key", "+".join(mods + [name]))
+    wm = {"super": "logo"}
+    argv = ["wtype", "-s", "200"]
+    for m in mods:
+        argv += ["-M", wm.get(m, m)]
+    argv += ["-k", name]
+    for m in reversed(mods):
+        argv += ["-m", wm.get(m, m)]
+    return run(backend, *argv)
 
 
 def locate(backend, model, what, img=None):

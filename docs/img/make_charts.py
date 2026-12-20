@@ -55,3 +55,6 @@ hbar("vision.svg", "Image tests: click points and text reading (14 per model)", 
      [("Qwen4-35B-A3B + picture reader, Strata", 14, True), ("Holo-3.1-9B, llama.cpp", 13, False),
       ("NemoChonk + picture reader, Strata 0.2.35", 0, False)],
      "6 buttons on a 1600x1000 screen + one line of text, 2 runs. NemoChonk: upstream bug, every image request fails.")
+hbar("computer-use.svg", "Computer use on real apps: runs passed out of 48 (8 tasks x 3, X11 + Wayland)", "of 48",
+     [("Holo4-35B-A3B, llama.cpp", 46, True), ("Holo-3.1-9B, llama.cpp", 32, False)],
+     "Chromium pages and LibreOffice Calc in a headless sandbox, judged by end state. Median per task: Holo4 ~72 s, Holo-3.1 ~39 s.")

@@ -17,8 +17,9 @@ desktop and the real mouse is never touched. The model only points: it answers `
 | Click | `xdotool mousemove X Y click 1` | `swaymsg seat - cursor set/press/release`, with `cu-vptr-hold` keeping one virtual pointer on the seat |
 | Typing | `xdotool type` | `wtype -s 200` (without the start delay the first letter got lost) |
 
-`cu/build-tools.sh` gets both helpers without root: `Xvfb` is extracted from the signed Arch package
-`xorg-server-xvfb`, and `cu-vptr-hold` is built from `vptr-hold.c` (about 30 lines of C).
+`cu/build-tools.sh` gets the helpers without root: `Xvfb` is extracted from the signed Arch package
+`xorg-server-xvfb`, `cu-vptr-hold` is built from `vptr-hold.c` (about 20 lines of C), and `cu-vptr-scroll` (mouse
+wheel on Wayland) from `vptr-scroll.c`.
 
 ### Results
 
@@ -96,3 +97,47 @@ with planner, executor (computer / browser / terminal) and assessor roles.
 - **Fit with `oc`:** point NOCA's router at the gate `127.0.0.1:6262` to keep the one-at-a-time queue. Holo is the best
   local clicker here, but whether it handles NOCA's forced tool calls is untested.
 - **Status:** not tried yet.
+
+## 5. Multi-step agent on real apps
+
+`cu/cu_agent.py` lets the model plan every step itself (tools `click`, `scroll`, `type_text`, `press_key`, `answer`,
+0-1000 grid, the tool format from H Company's [Holo4 model card](https://huggingface.co/Hcompany/Holo4-35B-A3B),
+thinking on, the last 3 screenshots kept). `cu/apps.py` starts
+Chromium and LibreOffice inside the sandbox with a fresh profile, its own D-Bus session and no portals.
+`cu/cu_hard_eval.py` runs 8 real-app tasks (6 Chromium pages served from localhost, 2 in LibreOffice Calc), 3 runs
+each with random words and targets, at most 20 steps, judged by the end state.
+
+| | Holo-3.1-9B (`holo31`) | Holo4-35B-A3B (`holo4`) |
+|---|---|---|
+| Simple GTK form and tabs windows (10 runs per backend) | 20/20 | 20/20 |
+| Real apps, X11 | 15/24 | 24/24 |
+| Real apps, Wayland | 17/24 | 22/24 |
+| Median time per real-app task | ~39 s | ~72 s |
+| Size / VRAM | 8.3 GB of model files, all layers on the GPU | 22 GB of model files; 15.0 GB VRAM in use during a run (nvidia-smi), part of the experts on the CPU |
+| Cold swap from Strata Qwen4 | ~8 s | ~13 s |
+
+Where Holo-3.1 fails (from the step logs): it types without clicking the field first (cookie banner task), keeps
+clicking around the native drop-down near the bottom of the page until it runs out of steps (long-page task),
+answers "deleted" without pressing Save or after deleting an extra row (table task), and keeps clicking cells in
+Calc without ever saving. Holo4's two misses were one typing-without-focus and one Calc run that ran out of steps.
+
+Bugs in the harness found on the way, all fixed before the final run:
+- `wtype -k` rejects key combos (`ctrl+s`) and the name `Enter` with "Unknown key" and exit code 1, and `cu.py`
+  ignored the exit code, so those keys were lost without a trace. A combo needs `-M ctrl -k s -m ctrl`.
+- xdotool ignores lowercase key names like `down` and `esc` and still exits 0.
+- sway's `seat cursor press button5` is accepted, but apps get no wheel event; a virtual-pointer axis event works
+  (`cu-vptr-scroll`).
+- Once, after a killed run, the Xvfb sandbox stopped taking keystrokes while clicks still worked. Restarting the
+  sandbox fixed it; the cause is not known (holding Ctrl down did not reproduce it). `cu_hard_eval.py` now restarts
+  the sandbox when it starts (unless `--no-restart`) and releases modifier keys before every run, as a precaution.
+- In a test page, an element with `id="name"` collides with `window.name`.
+
+H Company's own harness (hai-agents 1.8.5 and hai-drivers 0.3.1 from PyPI, read from the source, not run): with
+`--local --model-url`, `_local_client()` in `hai_agents_cli/app.py` still calls `_sign_in_if_needed()` and also opens
+a cloud client for agent lookup and quota; the local desktop driver (`hai_drivers/desktop/local/driver.py`) uses
+pyautogui and pynput, which work through X11 only; and its tool list includes shell and file tools
+(`run_command_desktop`, `shell`, `write_file`). `cu_agent.py` is a fully offline, sandboxed alternative.
+
+Logs: [`cu/results-agent-2026-12-20.log`](../cu/results-agent-2026-12-20.log),
+[`cu/results-hard-2026-12-21.log`](../cu/results-hard-2026-12-21.log),
+[`cu/results-swap-2026-12-21.log`](../cu/results-swap-2026-12-21.log).

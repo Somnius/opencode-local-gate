@@ -1,0 +1,1 @@
+function report(obj){fetch('/result',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(obj)}).then(()=>{document.body.innerHTML='<h1 style="font:40px sans-serif;margin:80px">Saved. Thank you.</h1>'})}

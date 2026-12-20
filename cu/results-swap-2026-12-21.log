@@ -1,0 +1,11 @@
+round 0 strata-qwen4     cold   23.9s  warm  0.03s
+round 0 holo31           cold    8.6s  warm  0.05s
+round 0 strata-qwen4     cold   18.7s  warm  0.03s
+round 0 holo4            cold   12.8s  warm  0.06s
+round 0 strata-qwen4     cold   20.0s  warm  0.04s
+round 1 strata-qwen4     cold    0.0s  warm  0.03s
+round 1 holo31           cold    7.6s  warm  0.06s
+round 1 strata-qwen4     cold   16.8s  warm  0.03s
+round 1 holo4            cold   12.9s  warm  0.08s
+round 1 strata-qwen4     cold   20.2s  warm  0.03s
+SWAPDONE

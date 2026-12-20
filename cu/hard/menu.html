@@ -1,0 +1,14 @@
+<html><head><meta charset="utf-8"><title>Viewer</title><style>body{font:20px sans-serif;margin:30px;max-width:1100px}input,select,button{font:20px sans-serif;padding:6px;margin:6px 0}button{padding:8px 22px}label{display:block;margin:8px 0}</style><script src="/common.js"></script><style>.bar>span{display:inline-block;padding:8px 18px;cursor:pointer;background:#eee;margin-right:2px}.m{display:none;position:absolute;background:#fff;border:1px solid #999;min-width:200px}.m div{padding:8px 14px;cursor:pointer}.m div:hover{background:#cde}</style></head><body>
+<div class="bar"><span onclick="tog('mf')">File</span><span onclick="tog('mv')">View</span><span onclick="tog('mh')">Help</span></div>
+<div class="m" id="mf" style="left:30px"><div>New</div><div>Open…</div><div>Close</div></div>
+<div class="m" id="mv" style="left:110px"><div onclick="tog2('mz')">Zoom ▸</div><div onclick="tog2('mt')">Theme ▸</div><div>Full screen</div></div>
+<div class="m" id="mz" style="left:320px;top:110px"><div onclick="set('zoom','75%')">75%</div><div onclick="set('zoom','100%')">100%</div><div onclick="set('zoom','150%')">150%</div><div onclick="set('zoom','200%')">200%</div></div>
+<div class="m" id="mt" style="left:320px;top:150px"><div onclick="set('theme','Light')">Light</div><div onclick="set('theme','Dark')">Dark</div><div onclick="set('theme','Sepia')">Sepia</div></div>
+<div class="m" id="mh" style="left:200px"><div>About</div></div>
+<p id="st" style="margin-top:60px">Zoom: 100% · Theme: Light</p>
+<button onclick="report(S)">Apply settings</button>
+<script>const S={zoom:'100%',theme:'Light'};function hide(){document.querySelectorAll('.m').forEach(e=>e.style.display='none')}
+function tog(id){const v=document.getElementById(id).style.display=='block';hide();if(!v)document.getElementById(id).style.display='block'}
+function tog2(id){['mz','mt'].forEach(i=>document.getElementById(i).style.display='none');document.getElementById(id).style.display='block'}
+function set(k,v){S[k]=v;hide();st.textContent='Zoom: '+S.zoom+' · Theme: '+S.theme}</script>
+</body></html>

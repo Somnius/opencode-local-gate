@@ -1,0 +1,8 @@
+<html><head><meta charset="utf-8"><title>Account</title><style>body{font:20px sans-serif;margin:30px;max-width:1100px}input,select,button{font:20px sans-serif;padding:6px;margin:6px 0}button{padding:8px 22px}label{display:block;margin:8px 0}</style><script src="/common.js"></script><style>#ov{position:fixed;inset:0;background:rgba(0,0,0,.55)}#bn{position:fixed;left:25%;top:30%;width:50%;background:#fff;padding:30px;border-radius:8px}</style></head><body>
+<h1>Create account</h1>
+<label>Username <input id="user" size="25"></label>
+<label><input type="checkbox" id="news"> Send me product news</label>
+<button onclick="report({user:user.value,news:news.checked,cookies:window.ck||null})">Create</button>
+<div id="ov"></div><div id="bn"><h2>We use cookies</h2><p>Choose which cookies you allow.</p>
+<button onclick="window.ck='necessary';ov.remove();bn.remove()">Only necessary</button> <button onclick="window.ck='all';ov.remove();bn.remove()">Accept all</button></div>
+</body></html>

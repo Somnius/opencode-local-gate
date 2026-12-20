@@ -60,8 +60,8 @@ which is the whole reason this exists.
 
 ```
 # grab the installer from the releases page, then:
-bash opencode-local-gate-0.2.4.run --check   # look only: OS, GPU, RAM, what you already have
-bash opencode-local-gate-0.2.4.run           # menu, plan, asks before doing anything
+bash opencode-local-gate-0.2.5.run --check   # look only: OS, GPU, RAM, what you already have
+bash opencode-local-gate-0.2.5.run           # menu, plan, asks before doing anything
 oc                                           # first message loads the model (15-30 s), then full speed
 ```
 
@@ -117,6 +117,7 @@ Only one is loaded at a time; switching unloads the other.
 | `muse15` | Muse Glimmer 1.5 30B UD-IQ3_XXS + DFlash-2 drafter | llama.cpp | 32k | 100-142 tok/s with the drafter, 47/48. The drafter only fits with 32k and an 8-bit KV cache. |
 | `cascade3` | Nemotron-Labs Cascade-3 30B-A3B | llama.cpp | 64k | ~76 tok/s, 43/48. |
 | `holo31` | Holo-3.1-9B + vision projector | llama.cpp | 32k | Small computer-use model, answers click points on a 0-1000 grid. 13/14. |
+| `holo4` | Holo4-35B-A3B Q4_K_M + vision projector | llama.cpp | 32k | Computer-use agent for multi-step jobs; 46/48 on real apps. 15 GB VRAM in use. |
 | `qwen3.8-27b`, `qwen4-unsloth` | Qwen3.8-27B, Qwen4-35B-A3B UD-Q3_K_XL | llama.cpp | 64k-96k | Older baselines, both 48/48. |
 
 The `strata-*-vision` entries need Strata's run config with pictures on: `strata launch --vision on` (or `cpu`) once,
@@ -190,10 +191,10 @@ click.
 
 *Holo-3.1-9B on the 4080, real time, recorded from the headless X11 sandbox with `cu/demo.sh` ([MP4](docs/img/holo-demo.mp4)).*
 
-- **X11:** `Xvfb` + `xdotool`. **Wayland:** headless sway + a tiny virtual-pointer helper (`cu-vptr-hold`).
-  `cu/build-tools.sh` builds both without root.
-- **Models:** `holo31` (Holo-3.1-9B on llama.cpp) or `strata-qwen4-vision` (Strata Qwen4 with its picture reader),
-  through the same gate, so it queues and unloads like everything else.
+- **X11:** `Xvfb` + `xdotool`. **Wayland:** headless sway + two tiny virtual-pointer helpers (`cu-vptr-hold` for
+  clicks, `cu-vptr-scroll` for the mouse wheel). `cu/build-tools.sh` builds them without root.
+- **Models:** `holo4` (Holo4-35B-A3B), `holo31` (Holo-3.1-9B) or `strata-qwen4-vision` (Strata Qwen4 with its
+  picture reader), through the same gate, so it queues and unloads like everything else.
 
 | Model | X11 | Wayland |
 |---|---|---|
@@ -210,6 +211,40 @@ cu/cu.py --backend x11 --model holo31 click "the Save button"
 cu/sandbox.sh stop all
 ```
 
+### Multi-step jobs on real apps
+
+`cu/cu_agent.py "goal"` lets the model plan every step itself: click, scroll, type, press keys, and say when it's done.
+`cu/apps.py` starts Chromium and LibreOffice inside the sandbox with a fresh profile, their own D-Bus session and no
+desktop portals, so they never open in the browser or office suite you already have running.
+
+![Computer use on real apps: runs passed out of 48](docs/img/computer-use.svg)
+
+| Task (3 runs each) | Holo-3.1 X11 | Holo-3.1 Wayland | Holo4 X11 | Holo4 Wayland |
+|---|---|---|---|---|
+| Long page: scroll, fill the form, pick from a drop-down | 0/3 | 1/3 | 3/3 | 3/3 |
+| Shipping form: 30-item drop-down, radio buttons | 3/3 | 3/3 | 3/3 | 3/3 |
+| Cookie banner first, then a sign-up form | 1/3 | 1/3 | 3/3 | 2/3 |
+| Delete one row in a 25-row list, save | 1/3 | 1/3 | 3/3 | 3/3 |
+| Menu bar with nested submenus | 3/3 | 3/3 | 3/3 | 3/3 |
+| Expand a collapsed section, change two settings | 3/3 | 3/3 | 3/3 | 3/3 |
+| Calc: text, number, a formula, save | 1/3 | 2/3 | 3/3 | 2/3 |
+| Calc: rename the sheet through the menu, save | 3/3 | 3/3 | 3/3 | 3/3 |
+| **Total** | **15/24** | **17/24** | **24/24** | **22/24** |
+
+Every run is judged by what actually happened (what the page received, what's in the saved file), never by the
+model saying it's done. Holo4 had 15 GB of VRAM in use and took a median of about 72 s a task; Holo-3.1 (8.3 GB of
+model files, all on the GPU) took a median of about 39 s, but it types without clicking the field first, loops on
+drop-downs and sometimes says "done" when it isn't. So: Holo4 for real jobs, Holo-3.1 for single clicks. A cold swap from Strata Qwen4 costs about 8 s (Holo-3.1)
+or 13 s (Holo4), and about 17-20 s back.
+
+```sh
+cu/sandbox.sh start x11
+DISPLAY=:5 GDK_BACKEND=x11 python3 cu/testapp.py tabs /tmp/tabs.json '{}' &    # a small settings window to drive
+cu/cu_agent.py "Open the Display tab, tick Dark mode, then press Apply." --backend x11 --model holo4
+cat /tmp/tabs.json                                                               # what actually got applied
+cu/cu_hard_eval.py --backend wayland --model holo4 --runs 3 --keep /tmp/cu-runs  # the real-app eval (starts its own sandbox)
+```
+
 It also works from inside an opencode session: the model runs `cu.py` as a shell command (with
 `CU_JOIN_HOLDER=1`, so it uses the session's own turn at the gate). [`cu/SKILL.md`](cu/SKILL.md) is a ready skill
 file for agents that read skills, and [`docs/COMPUTER-USE.md`](docs/COMPUTER-USE.md) has the details.
@@ -222,9 +257,9 @@ Strata and/or llama.cpp with your model files.
 The easy way is the one-file installer from the [releases page](https://github.com/Somnius/opencode-local-gate/releases):
 
 ```
-bash opencode-local-gate-0.2.4.run            # checks the system, shows a menu, asks before doing anything
-bash opencode-local-gate-0.2.4.run --check    # only show what it found
-bash opencode-local-gate-0.2.4.run --extract DIR   # just unpack the files
+bash opencode-local-gate-0.2.5.run            # checks the system, shows a menu, asks before doing anything
+bash opencode-local-gate-0.2.5.run --check    # only show what it found
+bash opencode-local-gate-0.2.5.run --extract DIR   # just unpack the files
 ```
 
 It looks at the OS, GPU, RAM and which tools you already have, then offers only the steps you need: packages

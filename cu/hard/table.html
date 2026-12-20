@@ -1,0 +1,6 @@
+<html><head><meta charset="utf-8"><title>Contacts</title><style>body{font:20px sans-serif;margin:30px;max-width:1100px}input,select,button{font:20px sans-serif;padding:6px;margin:6px 0}button{padding:8px 22px}label{display:block;margin:8px 0}</style><script src="/common.js"></script><style>td{padding:6px 14px;border-bottom:1px solid #ccc}</style></head><body>
+<h1>Contacts</h1><table id="t"></table>
+<p><button onclick="report({deleted:window.del||[]})">Save changes</button></p>
+<script>const N=["Alice Moreau","Bruno Keller","Chen Wei","Dana Ortiz","Elias Berg","Fatima Noor","Gustav Lind","Hana Sato","Ivan Petrov","Jonas Weber","Kira Novak","Liam Walsh","Maya Cohen","Nikos Pappas","Olga Ivanova","Pedro Silva","Quinn Harper","Rosa Diaz","Sami Haddad","Tara Singh","Umar Farouk","Vera Kral","Wim de Vries","Xenia Roth","Yusuf Demir"];window.del=[];
+N.forEach(n=>{const r=t.insertRow();r.insertCell().textContent=n;const b=document.createElement('button');b.textContent='Delete';b.onclick=()=>{window.del.push(n);r.remove()};r.insertCell().appendChild(b)})</script>
+</body></html>
