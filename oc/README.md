@@ -25,6 +25,7 @@ opencode ──> oc-gate :6262 ──> llama-swap :6263 ──> Strata (Qwen4-35
 | `oc stop` | unload and stop the background services (asks if sessions are open) |
 | `oc gui` | a small zenity window with the same actions |
 | `oc log` | follow the oc, gate and llama-swap logs |
+| `oc monitor [--once]` | Strata's own live monitor (speed, slots, GPU, requests) for the loaded Strata model; waits if none is loaded. The engine gets a new port on every load, so after a reload quit (`q`) and run it again |
 
 **`strata-ask` for scripts and other AI tools.** It runs like a short `oc` session: it starts the services if
 needed, holds the session lock (so the model is unloaded about 50 s after the last user), and queues in the gate

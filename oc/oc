@@ -12,6 +12,7 @@
 #   oc stop                    unload and stop the services (llama-swap, oc-gate)
 #   oc gui                     small zenity window (oc-gui)
 #   oc log                     follow the logs
+#   oc monitor [--once]        Strata's live monitor for the loaded Strata model (waits for one to load)
 #
 # How it fits together:
 #   opencode -> oc-gate :6262 (one session at a time) -> llama-swap :6263 (one model at a time, starts on demand)
@@ -198,6 +199,21 @@ case "${1:-}" in
     unload_all; systemctl --user stop oc-gate.service llama-swap.service; echo "stopped"; exit ;;
   gui) exec oc-gui ;;
   tty) shift; exec "$HOME/.local/lib/oc/oc-tty" "$@" ;;
+  monitor) shift
+    # The Strata engine behind llama-swap gets a new port on every load, and strata monitor needs the
+    # server root (no /upstream/... path), so look the port up from llama-swap's /running.
+    command -v strata >/dev/null || { say "strata is not installed"; exit 1; }
+    waited=0
+    while :; do
+      url=$(curl -s -m 3 "$SWAP/running" | python3 -c 'import sys,json
+try: r=json.load(sys.stdin)["running"]
+except Exception: r=[]
+for m in r:
+    if m.get("model","").startswith("strata-") and m.get("state")=="ready": print(m["proxy"]); break' 2>/dev/null)
+      [ -n "$url" ] && exec strata monitor --url "$url" "$@"
+      [ $waited = 0 ] && say "no Strata model is loaded; waiting for one (Ctrl+C to stop)"
+      waited=1; sleep 2
+    done ;;
   log) exec tail -n 40 -F "$STATE/oc.log" "$STATE/oc-gate.log" "$STATE/llama-swap.log" ;;
   -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit ;;
 esac

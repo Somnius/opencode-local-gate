@@ -79,6 +79,7 @@ The details (config paths, Strata run configs, the opencode provider) are under 
 | `oc status` | Sessions, gate state, loaded model, VRAM and RAM. |
 | `oc unload`, `oc stop` | Unload now, or also stop the services. Both ask if sessions are open. |
 | `oc log` | Follow the logs. |
+| `oc monitor` | Strata's own live monitor (answer speed, slots, GPU, recent requests) for whichever Strata model is loaded. Waits if none is. |
 | `oc gui` | A small zenity window with the same actions, for desktops without the widget. |
 | `oc tty` | Logs out of the desktop and runs oc on a text console. See [below](#oc-tty-no-desktop-at-all). Omarchy only for now. |
 
