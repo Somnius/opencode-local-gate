@@ -9,6 +9,16 @@
   and lets several sessions share one GPU without stepping on each other.
 </p>
 
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#commands">Commands</a> ·
+  <a href="#models-i-run">Models</a> ·
+  <a href="#numbers-from-my-machine">Numbers</a> ·
+  <a href="#oc-tty-no-desktop-at-all">oc tty</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#docs">Docs</a>
+</p>
+
 ---
 
 I wanted opencode on a local model without the model sitting in my RAM all day, and without two sessions fighting
@@ -20,22 +30,43 @@ which is the whole reason this exists.
 
 ## How it fits together
 
-```
- opencode ──▶ oc-gate :6262 ──▶ llama-swap :6263 ──▶ Strata      Qwen4-35B-A3B Q3_K_XXS   (default)
- opencode ─┘   one task at a      one model at a       Strata      NemoChonk-Nano-95B-A7B
- strata-ask ┘  time, the rest     time, started on     llama.cpp   any GGUF you add
-               wait their turn    demand, stopped
-                                  when idle
-```
+<p align="center"><img src="docs/img/architecture.svg" alt="opencode and strata-ask go through oc-gate on 6262, then llama-swap on 6263, which runs one engine at a time: Strata or llama.cpp"></p>
 
-- **oc-gate** (`oc/oc-gate.py`) is a small proxy. opencode sends a session id with every request, so the gate can
-  hold a second session until the first session's whole task is done, not just its current request.
-- **llama-swap** starts the model a request asks for and stops the others, so there is never more than one engine
-  on the GPU.
+- **oc-gate** (`oc/oc-gate.py`, port **6262**, "OC" on a phone keypad) is a small proxy. opencode sends a session
+  id with every request, so the gate can hold a second session until the first session's whole task is done, not
+  just its current request.
+- **llama-swap** (port **6263**) starts the model a request asks for and stops the others, so there is never more
+  than one engine on the GPU.
 - **oc** (`oc/oc`) is the command you type. It brings the services up, opens opencode, and when the last `oc`
   closes it tells llama-swap to unload.
 
-## What you get
+## What it looks like
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/img/oc-status.png" alt="oc status with the Strata model loaded"><br>
+<sub><code>oc status</code> with the model loaded: sessions, the gate, the model, VRAM and RAM.</sub></td>
+<td width="50%" valign="top"><img src="docs/img/oc-pick.png" alt="oc --pick role menu"><br>
+<sub><code>oc --pick</code>: pick a role, then the skills and MCP servers for this session.</sub></td>
+</tr>
+<tr>
+<td colspan="2" align="center"><img src="docs/img/widget-bar.png" width="300" alt="Omarchy bar widget showing strata-qwen4"><br>
+<sub>The Omarchy bar widget shows the loaded model. Click it for a card with the same actions as <code>oc</code>.</sub></td>
+</tr>
+</table>
+
+## Quick start
+
+```
+# grab the installer from the releases page, then:
+bash opencode-local-gate-0.2.1.run --check   # look only: OS, GPU, RAM, what you already have
+bash opencode-local-gate-0.2.1.run           # menu, plan, asks before doing anything
+oc                                           # first message loads the model (15-30 s), then full speed
+```
+
+The details (config paths, Strata run configs, the opencode provider) are under [Install](#install).
+
+## Commands
 
 | Command | What it does |
 |---|---|
@@ -44,14 +75,12 @@ which is the whole reason this exists.
 | `oc --pick -c`, `oc --pick -s ID` | Continues the last (or a given) session with its saved role, skills and MCP servers, without asking. A session with nothing saved gets the questions once. |
 | `oc --native` | Same, with the `opencode-native` client. |
 | `oc --profile lean` | A fixed, smaller setup with two extra agents (`desktop`, `ops`) you switch with Tab. |
-| `strata-ask "prompt"`, `oc ask` | One prompt from the shell, answer on stdout. `git diff \| strata-ask "review this"` works. |
+| `strata-ask "prompt"`, `oc ask` | One prompt from the shell, answer on stdout. `git diff \| strata-ask "review this"` works. `-m MODEL` picks another model. |
 | `oc status` | Sessions, gate state, loaded model, VRAM and RAM. |
 | `oc unload`, `oc stop` | Unload now, or also stop the services. Both ask if sessions are open. |
 | `oc log` | Follow the logs. |
 | `oc gui` | A small zenity window with the same actions, for desktops without the widget. |
-| `oc tty` | Logs out of the desktop and runs oc on a text console. See below. Omarchy only for now. |
-
-On Omarchy there's also a bar widget that shows the loaded model and has the same buttons.
+| `oc tty` | Logs out of the desktop and runs oc on a text console. See [below](#oc-tty-no-desktop-at-all). Omarchy only for now. |
 
 ### Roles
 
@@ -72,7 +101,62 @@ The prompts are plain Markdown in `~/.config/oc/prompts/` (the installer copies 
 Edit them there, or drop a new `name.md` in that folder and it shows up as a new role. Reinstalling never
 overwrites the ones you edited.
 
-### oc tty: no desktop at all
+## Models I run
+
+These are the entries in the shipped `oc/llama-swap.yaml`. Pick one with `/models` in opencode or `strata-ask -m ID`.
+Only one is loaded at a time; switching unloads the other.
+
+| ID | Model | Engine | Context | Notes |
+|---|---|---|---|---|
+| `strata-qwen4` | Qwen4-35B-A3B GSQ-RCO-Q3_K_XXS | Strata | 64k | **The default.** ~220 tok/s, 48/48. |
+| `strata-qwen4-vision` | same, plus its picture reader (on the CPU) | Strata | 64k | Reads images: 14/14 on my image tests. |
+| `strata-nemochonk` | Mistral 5 Nano (NemoChonk-Nano-95B-A7B) Compact | Strata | 64k | Stronger on paper, ~70 tok/s, 48/48. |
+| `strata-nemochonk-vision` | same, plus its picture reader | Strata | 64k | Broken in Strata 0.2.35 (every image request fails, upstream issue #10328). |
+| `muse15` | Muse Glimmer 1.5 30B UD-IQ3_XXS + DFlash-2 drafter | llama.cpp | 32k | 100-142 tok/s with the drafter, 47/48. The drafter only fits with 32k and an 8-bit KV cache. |
+| `cascade3` | Nemotron-Labs Cascade-3 30B-A3B | llama.cpp | 64k | ~76 tok/s, 43/48. |
+| `holo31` | Holo-3.1-9B + vision projector | llama.cpp | 32k | Small computer-use model, answers click points on a 0-1000 grid. 13/14. |
+| `qwen3.8-27b`, `qwen4-unsloth` | Qwen3.8-27B, Qwen4-35B-A3B UD-Q3_K_XL | llama.cpp | 64k-96k | Older baselines, both 48/48. |
+
+The `strata-*-vision` entries need Strata's run config with pictures on: `strata launch --vision on` (or `cpu`) once,
+then copy the saved run config next to the others (see [Install](#install)).
+
+## Numbers from my machine
+
+Everything below was measured on the box above. The coding eval is 16 small tasks (10 easy, 6 harder), 3 runs
+each, run through opencode, checked by scripts in `eval/`.
+
+<p align="center"><img src="docs/img/eval-score.svg" alt="Coding eval runs passed out of 48 per model"></p>
+
+<p align="center"><img src="docs/img/write-speed.svg" alt="Writing speed per model"></p>
+
+<p align="center"><img src="docs/img/task-time.svg" alt="Median seconds per coding task"></p>
+
+The image test is a synthetic 1600x1000 screen with six buttons (the model has to give a click point that lands on
+the right one) plus one line of text it has to read back exactly, run twice:
+
+<p align="center"><img src="docs/img/vision.svg" alt="Image test scores"></p>
+
+One thing that test showed: Qwen4 answers in pixels most of the time but switched to a 0-1000 grid on 3 of 12 click
+points. Anything that clicks for real has to pin the unit down in the prompt or check the numbers.
+
+### Smaller prompts
+
+Fewer tokens up front means less to read before every new session, and more room left in a 64k window:
+
+<p align="center"><img src="docs/img/prompt-tokens.svg" alt="Prompt tokens before the first message"></p>
+
+| | normal config | lean profile | lean + `coder` role |
+|---|---|---|---|
+| Coding eval, Qwen4-35B-A3B on Strata (16 tasks x 3) | 48/48 | 48/48 | 48/48 |
+| Median seconds per task, easy / harder | 6 / 10.5 | 4.5 / 8 | 5 / 7 |
+| Picks the right skill (4 prompts x 3) | 10/12 | 11/12 | **12/12** |
+
+RAM in use while Strata is loaded: about 52 of 62 GB, the same in all three.
+
+The raw logs stay on my machine; the numbers here are copied from them. To be clear about what this shows: the tasks are small. They show that the setup works for agent coding on one
+consumer GPU. They don't show that a 35B local model matches a hosted frontier model.
+
+## oc tty: no desktop at all
 
 For when you want every bit of VRAM and nothing else on screen. `oc tty` (run from a terminal on the desktop):
 
@@ -93,30 +177,6 @@ Two root-owned scripts make this work (`oc/tty/oc-tty-root`, `oc/tty/oc-tty-sess
 installer offers them as an opt-in step, or run `oc/tty/install-root.sh`. Tested here: the console round trip with the
 desktop kept running (tty2 opens, `d` comes back to a drawn desktop). The full logout run is new, so try it once when
 you have nothing open that you care about.
-
-## Numbers from my machine
-
-Everything below was measured on the box above. The coding eval is 16 small tasks (10 easy, 6 harder), 3 runs
-each, run through opencode, checked by scripts in `eval/`.
-
-<p align="center"><img src="docs/img/write-speed.svg" alt="Writing speed per model"></p>
-
-<p align="center"><img src="docs/img/task-time.svg" alt="Median seconds per coding task"></p>
-
-Fewer tokens up front means less to read before every new session, and more room left in a 64k window:
-
-<p align="center"><img src="docs/img/prompt-tokens.svg" alt="Prompt tokens before the first message"></p>
-
-| | normal config | lean profile | lean + `coder` role |
-|---|---|---|---|
-| Coding eval, Qwen4-35B-A3B on Strata (16 tasks x 3) | 48/48 | 48/48 | 48/48 |
-| Median seconds per task, easy / harder | 6 / 10.5 | 4.5 / 8 | 5 / 7 |
-| Picks the right skill (4 prompts x 3) | 10/12 | 11/12 | **12/12** |
-
-RAM in use while Strata is loaded: about 52 of 62 GB, the same in all three.
-
-The raw logs stay on my machine; the numbers here are copied from them. To be clear about what this shows: the tasks are small. They show that the setup works for agent coding on one
-consumer GPU. They don't show that a 35B local model matches a hosted frontier model.
 
 ## Install
 
@@ -176,7 +236,8 @@ oc/tests/test_stack.sh             # 18 checks on the real GPU: cold start, shar
   tools, skills and MCP servers, and which computer-use and browser tools work with a local model.
 - [`eval/`](eval/): the coding tasks and the runner.
 
-The charts are SVGs built by `docs/img/make_charts.py` (standard library only).
+The charts are SVGs built by `docs/img/make_charts.py` (standard library only). The terminal pictures are real
+`oc` output from my machine.
 
 ## License
 

@@ -36,11 +36,22 @@ hbar("prompt-tokens.svg", "Prompt tokens opencode sends before your first messag
       ("lean + desktop agent", 8146, False), ("lean + ops agent", 7159, False)],
      "Measured by replaying the captured request to the model with max_tokens 1. 64k context window.")
 hbar("write-speed.svg", "Writing speed on one RTX 4080 SUPER (16 GB)", "tok/s",
-     [("Qwen4-35B-A3B Q3_K_XXS, Strata", 220, True), ("NemoChonk-Nano-95B-A7B, Strata", 70, False),
+     [("Qwen4-35B-A3B Q3_K_XXS, Strata", 220, True), ("Muse Glimmer 1.5 30B + DFlash-2, llama.cpp", 100, False),
+      ("Nemotron Cascade-3 30B-A3B, llama.cpp", 76, False), ("NemoChonk-Nano-95B-A7B, Strata", 70, False),
       ("Qwen4-35B-A3B Q3_K_XL, llama.cpp", 60, False), ("Qwen3.8-27B IQ3_XXS, llama.cpp", 49, False),
       ("DeepSeek V4.1 Flash (223 GB), llama.cpp", 4, False)],
-     "Short prompts, warm model. Strata with MTP drafting. DeepSeek streams from RAM and SSD.")
+     "Short prompts, warm model. Strata with MTP drafting. Muse: low end of 100-142 tok/s. DeepSeek streams from RAM and SSD.")
 hbar("task-time.svg", "Median seconds per coding task (easy set, 10 tasks x 3)", "s",
-     [("Qwen4-35B-A3B, Strata", 7, True), ("Qwen3.8-27B, llama.cpp", 30, False),
-      ("NemoChonk-Nano-95B-A7B, Strata", 32, False), ("Qwen4-35B-A3B, llama.cpp", 34, False)],
-     "All four passed 48/48 or 47/48 on the full 16-task set. Run through opencode.")
+     [("Qwen4-35B-A3B, Strata", 7, True), ("Muse Glimmer 1.5, llama.cpp", 17, False),
+      ("Qwen3.8-27B, llama.cpp", 30, False), ("NemoChonk-Nano-95B-A7B, Strata", 32, False),
+      ("Qwen4-35B-A3B, llama.cpp", 34, False), ("Cascade-3 30B-A3B, llama.cpp", 50, False)],
+     "Lower is better. Run through opencode, 300-600 s cap per run.")
+hbar("eval-score.svg", "Coding eval: runs passed out of 48 (16 tasks x 3)", "of 48",
+     [("Qwen4-35B-A3B, Strata", 48, True), ("NemoChonk-Nano-95B-A7B, Strata", 48, False),
+      ("Qwen4-35B-A3B, llama.cpp", 48, False), ("Qwen3.8-27B, llama.cpp", 48, False),
+      ("Muse Glimmer 1.5, llama.cpp", 47, False), ("Cascade-3 30B-A3B, llama.cpp", 43, False)],
+     "Every failure was a run hitting the time cap except one Cascade-3 run.")
+hbar("vision.svg", "Image tests: click points and text reading (14 per model)", "of 14",
+     [("Qwen4-35B-A3B + picture reader, Strata", 14, True), ("Holo-3.1-9B, llama.cpp", 13, False),
+      ("NemoChonk + picture reader, Strata 0.2.35", 0, False)],
+     "6 buttons on a 1600x1000 screen + one line of text, 2 runs. NemoChonk: upstream bug, every image request fails.")

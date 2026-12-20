@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="204" viewBox="0 0 800 204" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<text x="16" y="28" font-size="17" font-weight="600" fill="#8b949e">Image tests: click points and text reading (14 per model)</text>
+<line x1="300.0" y1="48" x2="300.0" y2="158" stroke="#8b949e" stroke-opacity="0.25"/>
+<text x="300.0" y="176" font-size="11" fill="#8b949e" text-anchor="middle">0</text>
+<line x1="402.5" y1="48" x2="402.5" y2="158" stroke="#8b949e" stroke-opacity="0.25"/>
+<text x="402.5" y="176" font-size="11" fill="#8b949e" text-anchor="middle">5</text>
+<line x1="505.0" y1="48" x2="505.0" y2="158" stroke="#8b949e" stroke-opacity="0.25"/>
+<text x="505.0" y="176" font-size="11" fill="#8b949e" text-anchor="middle">10</text>
+<line x1="607.5" y1="48" x2="607.5" y2="158" stroke="#8b949e" stroke-opacity="0.25"/>
+<text x="607.5" y="176" font-size="11" fill="#8b949e" text-anchor="middle">15</text>
+<line x1="710.0" y1="48" x2="710.0" y2="158" stroke="#8b949e" stroke-opacity="0.25"/>
+<text x="710.0" y="176" font-size="11" fill="#8b949e" text-anchor="middle">20</text>
+<text x="290" y="77" font-size="13" fill="#8b949e" text-anchor="end">Qwen4-35B-A3B + picture reader, Strata</text>
+<rect x="300" y="62" width="287.0" height="22" rx="3" fill="#e07a2f"/>
+<text x="595.0" y="77" font-size="12" fill="#8b949e">14 of 14</text>
+<text x="290" y="111" font-size="13" fill="#8b949e" text-anchor="end">Holo-3.1-9B, llama.cpp</text>
+<rect x="300" y="96" width="266.5" height="22" rx="3" fill="#7c8aa0"/>
+<text x="574.5" y="111" font-size="12" fill="#8b949e">13 of 14</text>
+<text x="290" y="145" font-size="13" fill="#8b949e" text-anchor="end">NemoChonk + picture reader, Strata 0.2.35</text>
+<rect x="300" y="130" width="0.0" height="22" rx="3" fill="#7c8aa0"/>
+<text x="308.0" y="145" font-size="12" fill="#8b949e">0 of 14</text>
+<text x="16" y="194" font-size="11" fill="#8b949e">6 buttons on a 1600x1000 screen + one line of text, 2 runs. NemoChonk: upstream bug, every image request fails.</text></svg>

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="330" viewBox="0 0 860 330" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/></marker></defs>
+  <g font-size="13" fill="#8b949e">
+    <!-- clients -->
+    <rect x="16" y="40" width="150" height="40" rx="8" fill="none" stroke="#8b949e"/><text x="91" y="65" text-anchor="middle">opencode (oc)</text>
+    <rect x="16" y="95" width="150" height="40" rx="8" fill="none" stroke="#8b949e"/><text x="91" y="120" text-anchor="middle">opencode (2nd window)</text>
+    <rect x="16" y="150" width="150" height="40" rx="8" fill="none" stroke="#8b949e"/><text x="91" y="175" text-anchor="middle">strata-ask / oc ask</text>
+    <rect x="16" y="205" width="150" height="40" rx="8" fill="none" stroke="#8b949e"/><text x="91" y="230" text-anchor="middle">bar widget · oc status</text>
+    <!-- gate -->
+    <rect x="236" y="70" width="190" height="120" rx="10" fill="#e07a2f" fill-opacity="0.12" stroke="#e07a2f"/>
+    <text x="331" y="98" text-anchor="middle" font-weight="600" fill="#e07a2f" font-size="15">oc-gate :6262</text>
+    <text x="331" y="124" text-anchor="middle">one task at a time</text>
+    <text x="331" y="144" text-anchor="middle">the rest wait their turn</text>
+    <text x="331" y="164" text-anchor="middle">releases after 45 s idle</text>
+    <!-- swap -->
+    <rect x="496" y="70" width="170" height="120" rx="10" fill="none" stroke="#7c8aa0"/>
+    <text x="581" y="98" text-anchor="middle" font-weight="600" font-size="15">llama-swap :6263</text>
+    <text x="581" y="124" text-anchor="middle">one model at a time</text>
+    <text x="581" y="144" text-anchor="middle">starts on demand</text>
+    <text x="581" y="164" text-anchor="middle">unloads when idle</text>
+    <!-- engines -->
+    <rect x="716" y="40" width="130" height="44" rx="8" fill="none" stroke="#8b949e"/><text x="781" y="59" text-anchor="middle">Strata</text><text x="781" y="76" text-anchor="middle" font-size="11">Qwen4 (default)</text>
+    <rect x="716" y="98" width="130" height="44" rx="8" fill="none" stroke="#8b949e"/><text x="781" y="117" text-anchor="middle">Strata</text><text x="781" y="134" text-anchor="middle" font-size="11">NemoChonk</text>
+    <rect x="716" y="156" width="130" height="44" rx="8" fill="none" stroke="#8b949e"/><text x="781" y="175" text-anchor="middle">llama.cpp</text><text x="781" y="192" text-anchor="middle" font-size="11">any GGUF you add</text>
+    <!-- arrows -->
+    <g stroke="#8b949e" stroke-width="1.4" fill="none" marker-end="url(#a)">
+      <path d="M166,60 C200,60 200,110 234,110"/><path d="M166,115 L234,125"/><path d="M166,170 C200,170 200,150 234,150"/>
+      <path d="M426,130 L494,130"/>
+      <path d="M666,110 C690,110 690,62 714,62"/><path d="M666,125 L714,120"/><path d="M666,150 C690,150 690,178 714,178"/>
+    </g>
+    <path d="M166,225 C420,260 600,250 581,192" stroke="#8b949e" stroke-dasharray="4 4" fill="none" stroke-width="1.2" marker-end="url(#a)"/>
+    <text x="360" y="262" font-size="11">status only</text>
+    <text x="430" y="310" text-anchor="middle" font-size="12">Only one engine is ever on the GPU. When the last oc closes and the gate goes idle, the model unloads and the RAM is free again.</text>
+  </g>
+</svg>

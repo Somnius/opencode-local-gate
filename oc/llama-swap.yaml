@@ -14,6 +14,7 @@ macros:
   "cpu": "taskset -c 0-23 nice -n 10"
   "llama273": "${env.HOME}/.lmstudio/extensions/backends/llama.cpp-linux-x86_64-nvidia-cuda12-avx2-2.73.0"
   "llama286": "${env.HOME}/.lmstudio/extensions/backends/llama.cpp-linux-x86_64-nvidia-cuda12-avx2-2.86.1"
+  "llama289": "${env.HOME}/.lmstudio/extensions/backends/llama.cpp-linux-x86_64-nvidia-cuda12-avx2-2.89.0"
   "vendor": "${env.HOME}/.lmstudio/extensions/backends/vendor/linux-llama-cuda12-vendor-v1"
   "models": "${env.HOME}/.lmstudio/models"
 
@@ -55,4 +56,51 @@ models:
       sh -c 'export LD_LIBRARY_PATH="${llama286}:${vendor}"; exec ${cpu} "${llama286}/llama-server"
       -m "${models}/unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-Q3_K_XL-00001-of-00002.gguf"
       -np 1 -ngl 99 --n-cpu-moe 18 -fa on -ctk q8_0 -ctv q8_0 -c 65536 --jinja -t 12 --host 127.0.0.1 --port ${PORT}'
+    ttl: 300
+
+  "strata-qwen4-vision":
+    name: "Qwen4-35B-A3B GSQ-RCO-Q3_K_XXS (Strata, 64k, picture reader on CPU)"
+    # strata-serve starts the active Strata Control version and execs, so llama-swap's SIGTERM reaches server.py
+    # itself (it stops its engine).
+    cmd: >-
+      ${cpu} ${env.HOME}/.local/lib/oc/strata-serve
+      --config "${env.HOME}/.config/llama-swap/strata-qwen4-vision.json"
+      --host 127.0.0.1 --port ${PORT} --parallel 1 --max-queue 32 --no-api-key
+    checkEndpoint: /health
+    ttl: 300
+  "strata-nemochonk-vision":
+    name: "NemoChonk-Nano-95B-A7B Compact (Strata, 64k, picture reader on CPU)"
+    # Mistral 5 Nano preview: 95B MoE, ~7B active. Experts in use stay on the card, the rest run from RAM.
+    cmd: >-
+      ${cpu} ${env.HOME}/.local/lib/oc/strata-serve
+      --config "${env.HOME}/.config/llama-swap/strata-nemochonk-vision.json"
+      --host 127.0.0.1 --port ${PORT} --parallel 1 --max-queue 32 --no-api-key
+    checkEndpoint: /health
+    ttl: 300
+  "holo31":
+    name: "Holo-3.1-9B Q6_K + vision projector (llama.cpp, computer-use grounding, 32k)"
+    cmd: >-
+      sh -c 'export LD_LIBRARY_PATH="${llama289}:${vendor}"; exec ${cpu} "${llama289}/llama-server"
+      -m "${models}/prithivMLmods/Holo-3.1-9B-GGUF/Holo-3.1-9B.Q6_K.gguf"
+      --mmproj "${models}/prithivMLmods/Holo-3.1-9B-GGUF/Holo-3.1-9B.mmproj-f16.gguf"
+      -np 1 -ngl 99 -fa on -c 32768 --jinja -t 12
+      --host 127.0.0.1 --port ${PORT}'
+    ttl: 300
+  "muse15":
+    name: "Muse Glimmer 1.5 30B UD-IQ3_XXS + DFlash-2 drafter (llama.cpp, 32k, q8 KV)"
+    cmd: >-
+      sh -c 'export LD_LIBRARY_PATH="${llama289}:${vendor}"; exec ${cpu} "${llama289}/llama-server"
+      -m "${models}/unsloth/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-UD-IQ3_XXS.gguf"
+      -md "${models}/unsloth/Muse-Glimmer-1.5-30B-GGUF/dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf"
+      --spec-type draft-dflash2 -ngld 99 --spec-draft-n-max 15
+      -np 1 -ngl 99 -fa on -c 32768 -ctk q8_0 -ctv q8_0 --jinja -t 12 --temp 1.0 --top-p 0.95 --top-k 64 --min-p 0
+      --host 127.0.0.1 --port ${PORT}'
+    ttl: 300
+  "cascade3":
+    name: "Nemotron-Labs Cascade-3 30B-A3B Q4_0 experts + Q8_0 (llama.cpp, 64k, 20 layers' experts on CPU)"
+    cmd: >-
+      sh -c 'export LD_LIBRARY_PATH="${llama289}:${vendor}"; exec ${cpu} "${llama289}/llama-server"
+      -m "${models}/Jpluethe/Nemotron-Labs-Cascade-3-30B-A3B-GGUF/cascade-3-Q4_0-experts-Q8_0.gguf"
+      -np 1 -ngl 99 --n-cpu-moe 20 -fa on -c 65536 --jinja -t 12 --temp 1.0 --top-p 0.95 --top-k 0 --min-p 0
+      --host 127.0.0.1 --port ${PORT}'
     ttl: 300

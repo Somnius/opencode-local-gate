@@ -1,28 +1,34 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="800" height="272" viewBox="0 0 800 272" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="340" viewBox="0 0 800 340" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
 <text x="16" y="28" font-size="17" font-weight="600" fill="#8b949e">Writing speed on one RTX 4080 SUPER (16 GB)</text>
-<line x1="300.0" y1="48" x2="300.0" y2="226" stroke="#8b949e" stroke-opacity="0.25"/>
-<text x="300.0" y="244" font-size="11" fill="#8b949e" text-anchor="middle">0</text>
-<line x1="402.5" y1="48" x2="402.5" y2="226" stroke="#8b949e" stroke-opacity="0.25"/>
-<text x="402.5" y="244" font-size="11" fill="#8b949e" text-anchor="middle">100</text>
-<line x1="505.0" y1="48" x2="505.0" y2="226" stroke="#8b949e" stroke-opacity="0.25"/>
-<text x="505.0" y="244" font-size="11" fill="#8b949e" text-anchor="middle">200</text>
-<line x1="607.5" y1="48" x2="607.5" y2="226" stroke="#8b949e" stroke-opacity="0.25"/>
-<text x="607.5" y="244" font-size="11" fill="#8b949e" text-anchor="middle">300</text>
-<line x1="710.0" y1="48" x2="710.0" y2="226" stroke="#8b949e" stroke-opacity="0.25"/>
-<text x="710.0" y="244" font-size="11" fill="#8b949e" text-anchor="middle">400</text>
+<line x1="300.0" y1="48" x2="300.0" y2="294" stroke="#8b949e" stroke-opacity="0.25"/>
+<text x="300.0" y="312" font-size="11" fill="#8b949e" text-anchor="middle">0</text>
+<line x1="402.5" y1="48" x2="402.5" y2="294" stroke="#8b949e" stroke-opacity="0.25"/>
+<text x="402.5" y="312" font-size="11" fill="#8b949e" text-anchor="middle">100</text>
+<line x1="505.0" y1="48" x2="505.0" y2="294" stroke="#8b949e" stroke-opacity="0.25"/>
+<text x="505.0" y="312" font-size="11" fill="#8b949e" text-anchor="middle">200</text>
+<line x1="607.5" y1="48" x2="607.5" y2="294" stroke="#8b949e" stroke-opacity="0.25"/>
+<text x="607.5" y="312" font-size="11" fill="#8b949e" text-anchor="middle">300</text>
+<line x1="710.0" y1="48" x2="710.0" y2="294" stroke="#8b949e" stroke-opacity="0.25"/>
+<text x="710.0" y="312" font-size="11" fill="#8b949e" text-anchor="middle">400</text>
 <text x="290" y="77" font-size="13" fill="#8b949e" text-anchor="end">Qwen4-35B-A3B Q3_K_XXS, Strata</text>
 <rect x="300" y="62" width="225.5" height="22" rx="3" fill="#e07a2f"/>
 <text x="533.5" y="77" font-size="12" fill="#8b949e">220 tok/s</text>
-<text x="290" y="111" font-size="13" fill="#8b949e" text-anchor="end">NemoChonk-Nano-95B-A7B, Strata</text>
-<rect x="300" y="96" width="71.8" height="22" rx="3" fill="#7c8aa0"/>
-<text x="379.8" y="111" font-size="12" fill="#8b949e">70 tok/s</text>
-<text x="290" y="145" font-size="13" fill="#8b949e" text-anchor="end">Qwen4-35B-A3B Q3_K_XL, llama.cpp</text>
-<rect x="300" y="130" width="61.5" height="22" rx="3" fill="#7c8aa0"/>
-<text x="369.5" y="145" font-size="12" fill="#8b949e">60 tok/s</text>
-<text x="290" y="179" font-size="13" fill="#8b949e" text-anchor="end">Qwen3.8-27B IQ3_XXS, llama.cpp</text>
-<rect x="300" y="164" width="50.2" height="22" rx="3" fill="#7c8aa0"/>
-<text x="358.2" y="179" font-size="12" fill="#8b949e">49 tok/s</text>
-<text x="290" y="213" font-size="13" fill="#8b949e" text-anchor="end">DeepSeek V4.1 Flash (223 GB), llama.cpp</text>
-<rect x="300" y="198" width="4.1" height="22" rx="3" fill="#7c8aa0"/>
-<text x="312.1" y="213" font-size="12" fill="#8b949e">4 tok/s</text>
-<text x="16" y="262" font-size="11" fill="#8b949e">Short prompts, warm model. Strata with MTP drafting. DeepSeek streams from RAM and SSD.</text></svg>
+<text x="290" y="111" font-size="13" fill="#8b949e" text-anchor="end">Muse Glimmer 1.5 30B + DFlash-2, llama.cpp</text>
+<rect x="300" y="96" width="102.5" height="22" rx="3" fill="#7c8aa0"/>
+<text x="410.5" y="111" font-size="12" fill="#8b949e">100 tok/s</text>
+<text x="290" y="145" font-size="13" fill="#8b949e" text-anchor="end">Nemotron Cascade-3 30B-A3B, llama.cpp</text>
+<rect x="300" y="130" width="77.9" height="22" rx="3" fill="#7c8aa0"/>
+<text x="385.9" y="145" font-size="12" fill="#8b949e">76 tok/s</text>
+<text x="290" y="179" font-size="13" fill="#8b949e" text-anchor="end">NemoChonk-Nano-95B-A7B, Strata</text>
+<rect x="300" y="164" width="71.8" height="22" rx="3" fill="#7c8aa0"/>
+<text x="379.8" y="179" font-size="12" fill="#8b949e">70 tok/s</text>
+<text x="290" y="213" font-size="13" fill="#8b949e" text-anchor="end">Qwen4-35B-A3B Q3_K_XL, llama.cpp</text>
+<rect x="300" y="198" width="61.5" height="22" rx="3" fill="#7c8aa0"/>
+<text x="369.5" y="213" font-size="12" fill="#8b949e">60 tok/s</text>
+<text x="290" y="247" font-size="13" fill="#8b949e" text-anchor="end">Qwen3.8-27B IQ3_XXS, llama.cpp</text>
+<rect x="300" y="232" width="50.2" height="22" rx="3" fill="#7c8aa0"/>
+<text x="358.2" y="247" font-size="12" fill="#8b949e">49 tok/s</text>
+<text x="290" y="281" font-size="13" fill="#8b949e" text-anchor="end">DeepSeek V4.1 Flash (223 GB), llama.cpp</text>
+<rect x="300" y="266" width="4.1" height="22" rx="3" fill="#7c8aa0"/>
+<text x="312.1" y="281" font-size="12" fill="#8b949e">4 tok/s</text>
+<text x="16" y="330" font-size="11" fill="#8b949e">Short prompts, warm model. Strata with MTP drafting. Muse: low end of 100-142 tok/s. DeepSeek streams from RAM and SSD.</text></svg>
