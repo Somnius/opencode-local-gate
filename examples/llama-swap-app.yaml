@@ -1,0 +1,32 @@
+# Example: models for an app (here ShadowRealms, a tabletop RPG site) added to the oc llama-swap config.
+# The GGUF files are read where LM Studio downloaded them; nothing is copied. Aliases keep the ids the app already
+# used with LM Studio, so its settings and stored embeddings stay valid.
+# The app sends chat to the gate (6262) with x-opencode-session, x-oc-priority: 1 and x-oc-oneshot: 1, and
+# embeddings straight to llama-swap (6263).
+
+models:
+  "sr-krikri":
+    name: "Llama-Krikri-8B q4_k_m (Greek, llama.cpp, 16k, q8 KV)"
+    cmd: >-
+      sh -c 'export LD_LIBRARY_PATH="${llama289}:${vendor}"; exec ${cpu} "${llama289}/llama-server"
+      -m "${models}/ilsp/Llama-Krikri-8B-Instruct-GGUF/llama-krikri-8b-instruct-q4_k_m.gguf"
+      -np 1 -ngl 99 -fa on -ctk q8_0 -ctv q8_0 -c 16384 --jinja -t 12 --host 127.0.0.1 --port ${PORT}'
+    ttl: 300
+    aliases: ["llama-krikri-8b-instruct"]
+  "sr-bge-m3":
+    name: "bge-m3 Q8_0 embeddings (CPU only, stays loaded next to any chat model)"
+    cmd: >-
+      sh -c 'export LD_LIBRARY_PATH="${llama289}:${vendor}"; exec ${cpu} "${llama289}/llama-server"
+      -m "${models}/gpustack/bge-m3-GGUF/bge-m3-Q8_0.gguf"
+      --embedding -ngl 0 -c 8192 -ub 8192 -t 8 --host 127.0.0.1 --port ${PORT}'
+    ttl: 900
+    aliases: ["text-embedding-bge-m3"]
+
+groups:
+  # Every other model keeps the default (one at a time on the GPU). The embedding model runs on the CPU, so it can
+  # stay loaded beside them; persistent means loading another model never stops it.
+  "sr-embed":
+    persistent: true
+    swap: false
+    exclusive: false
+    members: ["sr-bge-m3"]

@@ -13,6 +13,10 @@ responses, embeddings, infill or rerank, also under /upstream/<model>/...) are g
   session's task, not in the middle of it.
 - A request with `x-oc-oneshot: 1` (oc ask) gives the gate up as soon as it finishes, instead of holding it for
   IDLE_RELEASE seconds.
+- A request with `x-oc-priority: 1` (an app with people waiting on it, e.g. a game's Storyteller) goes ahead of the
+  queue and does not wait for IDLE_RELEASE: it gets the gate as soon as the holder has nothing in flight, so it
+  runs between a coding session's model turns, never in the middle of one. Send it with `x-oc-oneshot: 1` so the
+  coding session gets the gate straight back.
 - MAX_HOLD (default 1800 s): if other sessions are waiting and the holder has held the gate this long, the gate is
   handed over as soon as the holder has nothing in flight, so one session cannot starve the others.
 - Only one request is forwarded at a time even inside the holding session (the backend serves one anyway).
@@ -79,12 +83,16 @@ class Gate:
         self.last_end = 0.0       # when the last forwarded request finished
         self.queue = []           # session ids waiting, in arrival order (each once)
         self.waiters = {}         # session id -> number of its requests waiting
+        self.prio = {}            # session id -> number of its waiting requests marked x-oc-priority
+        self.paused = None        # (holder, since, last_end) a priority request took the gate from
 
     def _holder_yields(self, now):
         """The holder must let a waiting session in: it went idle long enough, or held too long."""
         others = [s for s in self.queue if s != self.holder]
         if not others or self.holder is None:
             return False
+        if any(s in self.prio for s in others):
+            return True                         # a priority request waits: hand over between requests
         return now - self.last_end >= IDLE_RELEASE or now - self.since >= MAX_HOLD
 
     def _free_for(self, sid, now):
@@ -94,20 +102,29 @@ class Gate:
             return not self._holder_yields(now)
         if self.holder is not None and not self._holder_yields(now):
             return False
-        # gate is free (or the holder yields): first in the queue goes
-        return bool(self.queue) and self.queue[0] == sid
+        # gate is free (or the holder yields): the first priority session in the queue goes, else the first
+        # (never the holder itself: a holder that must yield goes behind the others)
+        first = next((s for s in self.queue if s in self.prio and s != self.holder),
+                     next((s for s in self.queue if s != self.holder), self.queue[0] if self.queue else None))
+        return first == sid
 
-    def _leave(self, sid):
+    def _leave(self, sid, priority=False):
+        if priority:
+            self.prio[sid] -= 1
+            if not self.prio[sid]:
+                del self.prio[sid]
         self.waiters[sid] -= 1
         if not self.waiters[sid]:
             del self.waiters[sid]
             if sid in self.queue:
                 self.queue.remove(sid)
 
-    def acquire(self, sid, alive=lambda: True):
+    def acquire(self, sid, alive=lambda: True, priority=False):
         """Wait for the gate. Raises ClientGone if alive() turns false while waiting."""
         with self.cv:
             self.waiters[sid] = self.waiters.get(sid, 0) + 1
+            if priority:
+                self.prio[sid] = self.prio.get(sid, 0) + 1
             try:
                 while True:
                     now = time.time()
@@ -121,25 +138,34 @@ class Gate:
                     if not alive():
                         raise ClientGone()
             finally:
-                self._leave(sid)
+                self._leave(sid, priority)
                 self.cv.notify_all()
             if self.holder != sid:
                 log(f"gate -> {sid} (was {self.holder}, waiting {len(self.queue)})")
+                # a priority request cut in between the holder's requests: remember whose turn it interrupted
+                self.paused = (self.holder, self.since, self.last_end) if priority and self.holder is not None else None
                 # new holder: its idle clock starts now, not at the previous holder's last request
                 self.holder, self.since, self.last_end = sid, time.time(), time.time()
             self.in_flight += 1
 
-    def release(self, sid=None, oneshot=False):
+    def release(self, sid=None, oneshot=False, priority=False):
         with self.cv:
             self.in_flight -= 1
-            self.last_end = time.time()
+            now = self.last_end = time.time()
+            paused, self.paused = self.paused, None     # only the request that cut in may hand the gate back
             if oneshot and self.holder == sid and not self.waiters.get(sid):
-                self.holder = None              # one-shot client (oc ask): the next session needn't wait idle-release
+                if priority and paused and self.since - paused[2] < IDLE_RELEASE:   # cut-in time - its last request
+                    # Back to the session this priority one-shot interrupted (it was mid-task: its last request
+                    # ended less than IDLE_RELEASE before the cut-in). Its MAX_HOLD clock keeps running; its idle
+                    # clock restarts now, so the cut-in doesn't count as its idle time.
+                    self.holder, self.since = paused[0], paused[1]
+                else:
+                    self.holder = None          # one-shot client (oc ask): the next session needn't wait idle-release
             self.cv.notify_all()
 
     def status(self):
         with self.cv:
-            return {"holder": self.holder, "in_flight": self.in_flight, "waiting": list(self.queue),
+            return {"holder": self.holder, "in_flight": self.in_flight, "waiting": list(self.queue), "priority_waiting": sorted(self.prio),
                     "idle_s": round(time.time() - self.last_end, 1) if self.last_end else None,
                     "held_s": round(time.time() - self.since, 1) if self.holder else None,
                     "idle_release_s": IDLE_RELEASE, "max_hold_s": MAX_HOLD}
@@ -285,7 +311,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         sid = self.headers.get("x-opencode-session") or "no-session-header"   # such clients share one session
         t0 = time.time()
         try:
-            GATE.acquire(sid, alive=lambda: not client_gone(self.connection))
+            GATE.acquire(sid, alive=lambda: not client_gone(self.connection),
+                         priority=self.headers.get("x-oc-priority") == "1")
         except ClientGone:
             log(f"{sid} left the queue (client went away after {time.time() - t0:.1f}s)")
             self.close_connection = True
@@ -295,7 +322,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 log(f"{sid} waited {time.time() - t0:.1f}s")
             self._forward(body)
         finally:
-            GATE.release(sid, oneshot=self.headers.get("x-oc-oneshot") == "1")
+            GATE.release(sid, oneshot=self.headers.get("x-oc-oneshot") == "1",
+                         priority=self.headers.get("x-oc-priority") == "1")
 
     do_GET = do_POST = do_PUT = do_DELETE = do_OPTIONS = do_HEAD = do_PATCH = _handle
 

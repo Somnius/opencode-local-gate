@@ -33,6 +33,14 @@ behind any opencode session that is working. It sends `x-oc-oneshot: 1`, so the 
 answer is sent instead of being held for the 45 s idle release. A coding agent (Claude Code, Codex...) can call it
 through its shell tool as a local second model, the way it would call any CLI.
 
+**Apps with people waiting (priority).** An app that serves people, such as a game's Storyteller, can share the
+machine with coding sessions. It sends its own `x-opencode-session` plus `x-oc-priority: 1` and `x-oc-oneshot: 1`:
+its request then goes ahead of the queue and gets the gate as soon as the holder has nothing in flight, so it runs
+between a coding session's model turns (never in the middle of one), and the coding session gets the gate straight
+back. Measured with ShadowRealms: a player message that arrived during a coding turn waited only for that turn, and
+the coding session resumed 1 s after the reply. If the app also needs embeddings, run the embedding model on the CPU
+in a persistent llama-swap group and send those requests to llama-swap directly; see `examples/llama-swap-app.yaml`.
+
 Pick another model inside opencode (`/models`, provider `local`). llama-swap stops the running model and starts the
 new one; the two are never on the GPU together (tested, see below).
 
@@ -47,7 +55,7 @@ new one; the two are never on the GPU together (tested, see below).
 | `oc-gui` | `~/.local/bin/oc-gui` | zenity front end |
 | `strata-serve` | `~/.local/lib/oc/strata-serve` | starts the Strata Control version marked active (follows `strata update`) |
 | `install.sh` | | copies the above, reloads and restarts the units |
-| `tests/test_gate.py` | | 21 gate tests against a fake backend (no GPU, about 1 minute) |
+| `tests/test_gate.py` | | 31 gate tests against a fake backend (no GPU, about 1 minute) |
 | `tests/test_stack.sh` | | real-GPU tests of the whole chain (15 to 30 minutes) |
 | `tests/test_longwait.sh` | | a session waits 7 minutes behind another, then must still succeed (about 9 minutes) |
 
@@ -86,12 +94,13 @@ no, and `oc` continues with a warning.
 
 ## Tests
 
-Gate tests (`python3 -I oc/tests/test_gate.py`, fake backend): 21 of 21 pass.
+Gate tests (`python3 -I oc/tests/test_gate.py`, fake backend): 31 of 31 pass.
 They cover: whole-task priority, idle hand-over, the max-hold limit, three sessions in arrival order, streaming
 passing through in pieces, ungated `GET`, no session header, upstream down (502), a waiting client that disconnects,
 a client that disconnects before the first byte, and the one-shot release (`oc ask`): the gate is free at once after
 a one-shot request, the next session does not wait the idle release, and a one-shot still waits behind a working
-holder.
+holder; and priority requests (`x-oc-priority`): one runs between a busy session's requests, never two at once, the
+busy session resumes right after it, it overtakes a normal session that was already waiting, the session it interrupted gets the gate back (not the next one waiting), a session that had already finished does not get the gate back, and a priority holder that must yield cannot deadlock the queue.
 
 Real-GPU tests (`oc/tests/test_stack.sh`): see `RESULTS.md` (oc section) for each run and its numbers. They cover:
 nothing loaded before the first request; two cold requests at once start one engine; a second session waits for the
@@ -118,6 +127,9 @@ idle), so a plain `opencode` with the `local/...` default also works; the model 
   (checked: a subagent task through `oc` ran with one session id and no hand-over in the gate log).
 - opencode sometimes sends two requests at once in one session (for example a title request next to the first
   turn). The gate passes them one after the other.
+- A priority client can cut in between every model turn of a coding session. Give priority only to apps where
+  people wait for the answer, and keep their requests short. Back-to-back priority requests (several players at once)
+  keep a coding session waiting until MAX_HOLD.
 - Clients that send no `x-opencode-session` header share one session. They are still served one request at a time.
 - `oc unload` and `oc stop` take the model away from open sessions after asking; their next request loads it again.
 - The first request after a start or a switch waits for the model to load (Strata: about 15 to 30 s here).

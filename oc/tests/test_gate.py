@@ -48,13 +48,15 @@ class Fake(http.server.BaseHTTPRequestHandler):
             EVENTS.append((time.time(), "end", sid, tag))
 
 
-def post(sid, tag, dur=0.5, stream=False, oneshot=False):
+def post(sid, tag, dur=0.5, stream=False, oneshot=False, priority=False):
     c = http.client.HTTPConnection("127.0.0.1", GATE_PORT, timeout=120)
     h = {"content-type": "application/json"}
     if sid:
         h["x-opencode-session"] = sid
     if oneshot:
         h["x-oc-oneshot"] = "1"
+    if priority:
+        h["x-oc-priority"] = "1"
     c.request("POST", "/v1/chat/completions", json.dumps({"tag": tag, "dur": dur, "stream": stream}), h)
     r = c.getresponse(); body = r.read(); c.close()
     return r.status, body
@@ -214,6 +216,82 @@ if __name__ == "__main__":
     check("G11 next session after a one-shot does not wait idle-release", time.time() - t < 2, f"{time.time() - t:.1f}s")
     th = threading.Thread(target=post, args=("ASK2", "ask2", 0.2), kwargs={"oneshot": True}); t = time.time(); th.start(); th.join()
     check("G11 one-shot still waits behind a normal holder's idle-release", time.time() - t > 6, f"{time.time() - t:.1f}s")
+
+    # G12: a priority one-shot request runs between a busy session's requests (not after its idle release),
+    # never in the middle of one, and the busy session gets the gate straight back
+    g.terminate(); g.wait(); g = start_gate(idle=3, maxhold=600)
+    reset()
+    ta = threading.Thread(target=session_a, args=(4, 0.5, 0.6)); ta.start(); time.sleep(0.2)
+    t0 = time.time(); post("SR", "P", 0.3, oneshot=True, priority=True); pw = time.time() - t0
+    ta.join()
+    o = order()
+    check("G12 priority request goes between the busy session's requests", o.index("P") in (1, 2) and o.count("P") == 1, o)
+    check("G12 priority request waited less than idle-release", pw < 2.0, f"{pw:.1f}s")
+    def overlap():   # from the event log (ACTIVE can carry a request G10 cut off at the fake backend)
+        n = m = 0
+        for e in sorted(EVENTS, key=lambda e: (e[0], e[1] == "start")):
+            n += 1 if e[1] == "start" else -1; m = max(m, n)
+        return m
+    check("G12 never two at once", overlap() == 1, f"max {overlap()}")
+    p_end = [e[0] for e in EVENTS if e[3] == "P" and e[1] == "end"][0]
+    nxt = min(e[0] for e in EVENTS if e[1] == "start" and e[0] > p_end)
+    check("G12 busy session resumes right after the priority one-shot", nxt - p_end < 1.5, f"{nxt - p_end:.1f}s")
+
+    # G13: a priority request goes ahead of a normal session that was already waiting
+    time.sleep(3.5)   # let A's hold from G12 expire
+    reset()
+    th = threading.Thread(target=post, args=("H13", "h", 1.0)); th.start(); time.sleep(0.2)
+    tb = threading.Thread(target=post, args=("B13", "b", 0.2)); tb.start(); time.sleep(0.2)
+    tp = threading.Thread(target=post, args=("SR", "p", 0.2), kwargs={"oneshot": True, "priority": True}); tp.start()
+    for t in (th, tb, tp):
+        t.join()
+    check("G13 priority overtakes a waiting normal session", order() == ["h", "p", "b"], order())
+    check("G13 queue and priority list empty afterwards", status()["waiting"] == [] and status()["priority_waiting"] == [], status())
+
+    # G14: the priority session holds the gate (overlapping requests) and must yield at MAX_HOLD: the waiting
+    # normal session gets in (no deadlock with the holder first in the priority list)
+    g.terminate(); g.wait(); g = start_gate(idle=30, maxhold=2)
+    reset()
+    stop14 = time.time() + 5
+    def sr_busy():
+        while time.time() < stop14:
+            post("SR", "p", 0.4, priority=True)
+    ts = [threading.Thread(target=sr_busy) for _ in range(2)]
+    for t in ts:
+        t.start()
+    time.sleep(0.3)
+    t0 = time.time(); post("C14", "c", 0.2); cw = time.time() - t0
+    for t in ts:
+        t.join()
+    check("G14 no deadlock when the priority holder must yield", cw < 5.0 and "c" in order(), f"C waited {cw:.1f}s")
+
+    # G15: a priority one-shot gives the gate back to the session it interrupted, not to the next one waiting
+    g.terminate(); g.wait(); g = start_gate(idle=3, maxhold=600)
+    reset()
+    ta = threading.Thread(target=session_a, args=(3, 0.6, 0.6)); ta.start(); time.sleep(0.2)
+    td = threading.Thread(target=post, args=("D15", "D", 0.2)); td.start(); time.sleep(0.2)
+    post("SR", "P", 0.2, oneshot=True, priority=True)
+    ta.join(); td.join()
+    check("G15 interrupted session keeps its task, the waiting one still waits", order() == ["A0", "P", "A1", "A2", "D"], order())
+
+    # G16: a session that had finished (idle longer than IDLE_RELEASE before the cut-in) does not get the gate back
+    g.terminate(); g.wait(); g = start_gate(idle=2, maxhold=600)
+    reset()
+    post("A16", "a", 0.2); time.sleep(2.5)
+    post("SR", "P", 0.2, oneshot=True, priority=True)
+    check("G16 finished session is not given the gate back", status()["holder"] is None, status())
+
+    # G17: a stale cut-in record is never used: a priority request without one-shot keeps the gate, and a later
+    # priority one-shot from the same client does not hand it to the session interrupted earlier
+    g.terminate(); g.wait(); g = start_gate(idle=3, maxhold=600)
+    reset()
+    th = threading.Thread(target=lambda: [post("A17", "a0", 0.6), time.sleep(0.3), post("A17", "a1", 0.2)]); th.start()
+    time.sleep(0.2)
+    post("SR", "p0", 0.2, priority=True)               # cuts in, no one-shot: SR keeps the gate
+    th.join(timeout=0.1)
+    post("SR", "p1", 0.2, oneshot=True, priority=True)  # SR's own request, no cut-in now
+    th.join()
+    check("G17 stale cut-in record not used", status()["holder"] in (None, "A17") and order().count("a1") == 1, f"{order()} {status()}")
 
     # G8: upstream down -> clear 502, gate keeps running
     g.terminate(); g.wait()
