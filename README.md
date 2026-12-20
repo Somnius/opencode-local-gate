@@ -186,6 +186,10 @@ you have nothing open that you care about.
 mouse is never touched. The model only points (`click(x,y)` on a 0-1000 grid); the harness turns that into a real
 click.
 
+![Holo-3.1-9B ticking boxes, answering a modal dialog, typing and clicking in the sandbox](docs/img/holo-demo.gif)
+
+*Holo-3.1-9B on the 4080, real time, recorded from the headless X11 sandbox with `cu/demo.sh` ([MP4](docs/img/holo-demo.mp4)).*
+
 - **X11:** `Xvfb` + `xdotool`. **Wayland:** headless sway + a tiny virtual-pointer helper (`cu-vptr-hold`).
   `cu/build-tools.sh` builds both without root.
 - **Models:** `holo31` (Holo-3.1-9B on llama.cpp) or `strata-qwen4-vision` (Strata Qwen4 with its picture reader),
