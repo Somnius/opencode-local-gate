@@ -141,3 +141,8 @@ pyautogui and pynput, which work through X11 only; and its tool list includes sh
 Logs: [`cu/results-agent-2026-12-20.log`](../cu/results-agent-2026-12-20.log),
 [`cu/results-hard-2026-12-21.log`](../cu/results-hard-2026-12-21.log),
 [`cu/results-swap-2026-12-21.log`](../cu/results-swap-2026-12-21.log).
+
+A small settings test on Holo4's two weak tasks (Wayland, 8 runs per setting): keeping 3 screenshots with thinking on
+(the default) passed 6/8, 1 screenshot 5/8, 5 screenshots 4/8, thinking off 4/8 (cookie task 1/4). Too few runs to
+rank them firmly, but nothing beat the default. `CU_KEEP_SHOTS` and `CU_THINK=0` change them.
+Log: [`cu/results-ablate-2026-12-21.log`](../cu/results-ablate-2026-12-21.log).

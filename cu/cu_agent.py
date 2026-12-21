@@ -52,9 +52,13 @@ def trim_images(msgs, n=3):
             m["content"] = list(reversed(parts))
 
 
+KEEP_SHOTS = int(os.environ.get("CU_KEEP_SHOTS", "3"))
+THINK = os.environ.get("CU_THINK", "1") != "0"
+
+
 def call(model, msgs):
     body = {"model": model, "messages": msgs, "tools": TOOLS, "tool_choice": "required", "temperature": 0.8,
-            "max_tokens": 4096, "chat_template_kwargs": {"enable_thinking": True}}
+            "max_tokens": 4096, "chat_template_kwargs": {"enable_thinking": THINK}}
     req = urllib.request.Request(cu.GATE + "/v1/chat/completions", json.dumps(body).encode(),
                                  {"content-type": "application/json", "x-opencode-session": "cu-agent-" + str(os.getpid())})
     return json.load(urllib.request.urlopen(req, timeout=900))["choices"][0]["message"]
@@ -97,7 +101,7 @@ def run(goal, backend, model, steps, log=print):
         shot = cu.shot(backend, os.path.join(tmp, f"s{i}.png"))
         msgs.append({"role": "tool", "tool_call_id": tc.get("id", ""), "content": result})
         msgs.append({"role": "user", "content": [{"type": "text", "text": "Screenshot after the action:"}, img_part(shot)]})
-        trim_images(msgs)
+        trim_images(msgs, KEEP_SHOTS)
     return None, steps
 
 
