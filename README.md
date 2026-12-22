@@ -60,8 +60,8 @@ which is the whole reason this exists.
 
 ```
 # grab the installer from the releases page, then:
-bash opencode-local-gate-0.2.5.run --check   # look only: OS, GPU, RAM, what you already have
-bash opencode-local-gate-0.2.5.run           # menu, plan, asks before doing anything
+bash opencode-local-gate-0.2.6.run --check   # look only: OS, GPU, RAM, what you already have
+bash opencode-local-gate-0.2.6.run           # menu, plan, asks before doing anything
 oc                                           # first message loads the model (15-30 s), then full speed
 ```
 
@@ -81,6 +81,7 @@ The details (config paths, Strata run configs, the opencode provider) are under 
 | `oc unload`, `oc stop` | Unload now, or also stop the services. Both ask if sessions are open. |
 | `oc log` | Follow the logs. |
 | `oc monitor` | Strata's own live monitor (answer speed, slots, GPU, recent requests) for whichever Strata model is loaded. Waits if none is. |
+| `oc guard on [HOT [RESUME]]`, `oc guard off` | Keeps the GPU cool: pauses the model for a second or two whenever the card reaches HOT °C, until it's back at RESUME °C. Off by default; `oc guard` shows the state. `oc guard on 71 60` keeps my 4080 near 75 °C. |
 | `oc gui` | A small zenity window with the same actions, for desktops without the widget. |
 | `oc tty` | Logs out of the desktop and runs oc on a text console. See [below](#oc-tty-no-desktop-at-all). Omarchy only for now. |
 
@@ -114,11 +115,13 @@ Only one is loaded at a time; switching unloads the other.
 | `strata-qwen4-vision` | same, plus its picture reader (on the CPU) | Strata | 64k | Reads images: 14/14 on my image tests. |
 | `strata-nemochonk` | Mistral 5 Nano (NemoChonk-Nano-95B-A7B) Compact | Strata | 64k | Stronger on paper, ~70 tok/s, 48/48. |
 | `strata-nemochonk-vision` | same, plus its picture reader | Strata | 64k | Works since Strata 0.2.36 (14/14 on my image test with the stock engine; slow, ~80-120 s per screenshot on the CPU picture reader). 0.2.35 failed every image ([#10328](https://github.com/Niko1221/Strata/issues/10328)). |
-| `muse15` | Muse Glimmer 1.5 30B UD-IQ3_XXS + DFlash-2 drafter | llama.cpp | 32k | 100-142 tok/s with the drafter, 47/48. The drafter only fits with 32k and an 8-bit KV cache. |
+| `muse15` | Muse Glimmer 1.5 30B UD-IQ3_XXS + DFlash-2 drafter | llama.cpp | 32k | 100-142 tok/s with the drafter, 47/48. The drafter only fits with 32k and an 8-bit KV cache, and only while desktop apps leave enough VRAM free; without it, ~46 tok/s. |
 | `cascade3` | Nemotron-Labs Cascade-3 30B-A3B | llama.cpp | 64k | ~76 tok/s, 43/48. |
 | `holo31` | Holo-3.1-9B + vision projector | llama.cpp | 32k | Small computer-use model, answers click points on a 0-1000 grid. 13/14. |
 | `holo4` | Holo4-35B-A3B Q4_K_M + vision projector | llama.cpp | 32k | Computer-use agent for multi-step jobs; 46/48 on real apps. 15 GB VRAM in use. |
 | `qwen3.8-27b`, `qwen4-unsloth` | Qwen3.8-27B, Qwen4-35B-A3B UD-Q3_K_XL | llama.cpp | 64k-96k | Older baselines, both 48/48. |
+
+Uncensored (abliterated) versions of most of these run just as well. My comparison of refusals, coding and speed is in [`docs/UNCENSORED-MODELS.md`](docs/UNCENSORED-MODELS.md).
 
 The `strata-*-vision` entries need Strata's run config with pictures on: `strata launch --vision on` (or `cpu`) once,
 then copy the saved run config next to the others (see [Install](#install)).
@@ -257,9 +260,9 @@ Strata and/or llama.cpp with your model files.
 The easy way is the one-file installer from the [releases page](https://github.com/Somnius/opencode-local-gate/releases):
 
 ```
-bash opencode-local-gate-0.2.5.run            # checks the system, shows a menu, asks before doing anything
-bash opencode-local-gate-0.2.5.run --check    # only show what it found
-bash opencode-local-gate-0.2.5.run --extract DIR   # just unpack the files
+bash opencode-local-gate-0.2.6.run            # checks the system, shows a menu, asks before doing anything
+bash opencode-local-gate-0.2.6.run --check    # only show what it found
+bash opencode-local-gate-0.2.6.run --extract DIR   # just unpack the files
 ```
 
 It looks at the OS, GPU, RAM and which tools you already have, then offers only the steps you need: packages
@@ -308,6 +311,8 @@ oc/tests/test_stack.sh             # 18 checks on the real GPU: cold start, shar
 - [`docs/COMPUTER-USE.md`](docs/COMPUTER-USE.md): computer use with local models: the sandbox results, what didn't
   work, picture tests, and how NVIDIA's NOCA would fit.
 - [`cu/SKILL.md`](cu/SKILL.md): the computer-use sandbox, commands, models and results.
+- [`docs/UNCENSORED-MODELS.md`](docs/UNCENSORED-MODELS.md): uncensored versions of each model against the original: refusals,
+  coding eval and speed.
 - [`eval/`](eval/): the coding tasks and the runner.
 
 The charts are SVGs built by `docs/img/make_charts.py` (standard library only). The terminal pictures are real

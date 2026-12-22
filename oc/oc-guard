@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# oc-guard: keep the GPU under a temperature while models run. At HOT C it pauses the model servers
+# (llama-server, Strata engines) with SIGSTOP until the GPU is back at RESUME C, then SIGCONT.
+# Runs as oc-guard.service next to llama-swap; set the limits in ~/.config/oc/guard.env.
+HOT=${OC_GUARD_HOT:-73}; RESUME=${OC_GUARD_RESUME:-60}
+LOG=${OC_GUARD_LOG:-$HOME/.local/state/oc/oc-guard.log}
+temp() { nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader,nounits 2>/dev/null | head -1 | cut -d. -f1; }
+servers() { ps -eo pid=,comm=,args= | awk '$2=="llama-server" || $0 ~ /\/components\/shapes\/[^ ]*\/engine\// {print $1}'; }
+paused=""
+resume() { [ -n "$paused" ] && kill -CONT $paused 2>/dev/null; paused=""; }
+trap 'resume; exit 0' TERM INT HUP EXIT
+[ "$RESUME" -lt "$HOT" ] || { echo "OC_GUARD_RESUME must be below OC_GUARD_HOT" >&2; exit 2; }
+echo "$(date '+%F %T') start: pause at ${HOT}C, resume at ${RESUME}C" >> "$LOG"
+while :; do
+  t=$(temp)
+  if [ -n "$t" ] && [ "$t" -ge "$HOT" ]; then
+    paused=$(servers | tr '\n' ' '); s=$(date +%s)
+    if [ -n "$paused" ]; then
+      kill -STOP $paused 2>/dev/null
+      while t=$(temp); [ -n "$t" ] && [ "$t" -gt "$RESUME" ]; do sleep 1; done
+      resume; echo "$(date '+%F %T') paused $(( $(date +%s) - s ))s (hit ${HOT}C)" >> "$LOG"
+    fi
+  fi
+  sleep 1
+done

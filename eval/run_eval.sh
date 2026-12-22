@@ -20,6 +20,7 @@ declare -A P=(
  [t10]="Read sales.csv and write summary.json: an object mapping month (YYYY-MM) to the total amount for that month as a number rounded to 2 decimals. Dates are either YYYY-MM-DD or DD/MM/YYYY, amounts may contain thousands commas. Run your script to produce the file.")
 runtests(){ python3 -B -I -c "import sys,glob,importlib;sys.path.insert(0,'.');[getattr(m,f)() for m in [importlib.import_module(g[:-3]) for g in glob.glob('test_*.py')] for f in dir(m) if f.startswith('test_')]" >/dev/null 2>&1; }
 for t in ${TASKS:-t1 t2 t3 t4 t5 t6 t7 t8 t9 t10 t11 t12 t13 t14 t15 t16}; do for r in $(seq $N); do
+  [ -n "$THERMAL_WAIT" ] && while [ "$(nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader,nounits | cut -d. -f1)" -gt "$THERMAL_WAIT" ]; do sleep 5; done
   rm -rf $D/$t; cp -r orig/$t $D/$t; s=$(date +%s)
   out=$(cd $D/$t && timeout ${RUNTO:-180} opencode run ${OC_ARGS:-} --auto -m ${PROV:-llamacpp}/$M "${P[$t]}" 2>&1)
   e=$(( $(date +%s)-s )); ok=FAIL

@@ -12,6 +12,7 @@
 #   oc stop                    unload and stop the services (llama-swap, oc-gate)
 #   oc gui                     small zenity window (oc-gui)
 #   oc log                     follow the logs
+#   oc guard [on [HOT [RESUME]]|off]  pause the model while the GPU is over HOT C (default 73/60); no args: status
 #   oc monitor [--once]        Strata's live monitor for the loaded Strata model (waits for one to load)
 #
 # How it fits together:
@@ -214,8 +215,29 @@ for m in r:
       [ $waited = 0 ] && say "no Strata model is loaded; waiting for one (Ctrl+C to stop)"
       waited=1; sleep 2
     done ;;
+  guard)
+    env="$HOME/.config/oc/guard.env"
+    case "${2:-}" in
+      on)
+        if [ -n "${3:-}" ]; then
+          hot=$3; res=${4:-$(( $3 - 13 ))}
+          [[ "$hot" =~ ^[0-9]+$ && "$res" =~ ^[0-9]+$ && "$res" -lt "$hot" ]] || { say "usage: oc guard on [HOT [RESUME]], RESUME below HOT"; exit 2; }
+          mkdir -p "${env%/*}"; printf 'OC_GUARD_HOT=%s\nOC_GUARD_RESUME=%s\n' "$hot" "$res" > "$env"
+        fi
+        systemctl --user enable oc-guard.service >/dev/null 2>&1
+        if systemctl --user -q is-active llama-swap.service; then systemctl --user restart oc-guard.service; fi
+        echo "guard on (runs whenever llama-swap runs)" ;;
+      off) systemctl --user disable --now oc-guard.service >/dev/null 2>&1; echo "guard off" ;;
+      ""|status)
+        hot=73; res=60; [ -f "$env" ] && . "$env" && hot=${OC_GUARD_HOT:-73} && res=${OC_GUARD_RESUME:-60}
+        en=$(systemctl --user is-enabled oc-guard.service 2>/dev/null); [ "$en" = enabled ] && en=on || en=off
+        echo "guard: $en ($(systemctl --user is-active oc-guard.service 2>/dev/null)); pause at ${hot}C, resume at ${res}C"
+        echo "GPU now: $(nvidia-smi --query-gpu=temperature.gpu,power.draw,power.limit --format=csv,noheader 2>/dev/null)"
+        tail -n 5 "$STATE/oc-guard.log" 2>/dev/null ;;
+      *) say "usage: oc guard [on [HOT [RESUME]]|off|status]"; exit 2 ;;
+    esac; exit ;;
   log) exec tail -n 40 -F "$STATE/oc.log" "$STATE/oc-gate.log" "$STATE/llama-swap.log" ;;
-  -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit ;;
+  -h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit ;;
 esac
 
 client="$OPENCODE"

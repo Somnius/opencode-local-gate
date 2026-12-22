@@ -25,6 +25,7 @@ opencode ──> oc-gate :6262 ──> llama-swap :6263 ──> Strata (Qwen4-35
 | `oc stop` | unload and stop the background services (asks if sessions are open) |
 | `oc gui` | a small zenity window with the same actions |
 | `oc log` | follow the oc, gate and llama-swap logs |
+| `oc guard [on [HOT [RESUME]] \| off]` | GPU temperature guard, off by default. When on, it runs whenever llama-swap runs and pauses the model server (SIGSTOP) while the GPU is at HOT °C or above, resuming at RESUME °C (default 73/60; RESUME defaults to HOT − 13). No arguments: status, current temperature and the last pauses. Limits go in `~/.config/oc/guard.env` |
 | `oc monitor [--once]` | Strata's own live monitor (speed, slots, GPU, requests) for the loaded Strata model; waits if none is loaded. The engine gets a new port on every load, so after a reload quit (`q`) and run it again |
 
 **`strata-ask` for scripts and other AI tools.** It runs like a short `oc` session: it starts the services if
@@ -41,6 +42,13 @@ back. Measured with ShadowRealms: a player message that arrived during a coding 
 the coding session resumed 1 s after the reply. If the app also needs embeddings, run the embedding model on the CPU
 in a persistent llama-swap group and send those requests to llama-swap directly; see `examples/llama-swap-app.yaml`.
 
+**Keeping the GPU cool.** Two ways, measured on an RTX 4080 SUPER:
+- `oc guard on 71 60` (no root). Peaks overshoot HOT by 2–4 °C because the sensor lags a sudden load, so 71 keeps
+  them at about 75 °C. A pause lasts 1–3 s; requests carry on afterwards. Turning it off mid-pause resumes the
+  server. It costs time only on models that heat the card: Strata Qwen4 peaked at 67–69 °C and never triggered it.
+- A lower power limit, `sudo nvidia-smi -pl 250` (resets on reboot). Muse 1.5 then peaked at 70 °C instead of
+  78 °C, 3–5% slower; Strata Qwen4 draws about 245 W anyway and did not change.
+
 Pick another model inside opencode (`/models`, provider `local`). llama-swap stops the running model and starts the
 new one; the two are never on the GPU together (tested, see below).
 
@@ -51,8 +59,9 @@ new one; the two are never on the GPU together (tested, see below).
 | `oc` | `~/.local/bin/oc` | launcher; session lock; asks before stopping other GPU users; last-exit unload |
 | `oc-gate.py` | `~/.local/lib/oc/oc-gate.py` | small proxy (Python standard library): one opencode session at a time |
 | `llama-swap.yaml` | `~/.config/llama-swap/config.yaml` | the models, their commands, 300 s idle stop |
-| `systemd/*.service` | `~/.config/systemd/user/` | `llama-swap.service`, `oc-gate.service` (user units, localhost only) |
+| `systemd/*.service` | `~/.config/systemd/user/` | `llama-swap.service`, `oc-gate.service` (user units, localhost only), `oc-guard.service` (bound to llama-swap) |
 | `oc-gui` | `~/.local/bin/oc-gui` | zenity front end |
+| `oc-guard` | `~/.local/lib/oc/oc-guard` | GPU temperature guard, run by `oc-guard.service` (enabled with `oc guard on`) |
 | `strata-serve` | `~/.local/lib/oc/strata-serve` | starts the Strata Control version marked active (follows `strata update`) |
 | `install.sh` | | copies the above, reloads and restarts the units |
 | `tests/test_gate.py` | | 31 gate tests against a fake backend (no GPU, about 1 minute) |

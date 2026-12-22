@@ -1,0 +1,13 @@
+[Unit]
+Description=oc GPU temperature guard (pauses the model servers when the GPU gets hot)
+BindsTo=llama-swap.service
+After=llama-swap.service
+
+[Service]
+EnvironmentFile=-%h/.config/oc/guard.env
+ExecStart=%h/.local/lib/oc/oc-guard
+Restart=on-failure
+Nice=5
+
+[Install]
+WantedBy=llama-swap.service

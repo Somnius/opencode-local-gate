@@ -9,6 +9,7 @@ install -m 644 "$here/oc-gate.py" ~/.local/lib/oc/oc-gate.py
 install -m 755 "$here/strata-serve" ~/.local/lib/oc/strata-serve
 install -m 755 "$here/oc-ask.py" ~/.local/lib/oc/oc-ask.py
 install -m 755 "$here/oc-pick.py" ~/.local/lib/oc/oc-pick.py
+install -m 755 "$here/oc-guard" ~/.local/lib/oc/oc-guard   # oc guard on: GPU temperature guard (off by default)
 install -m 755 "$here/tty/oc-tty" ~/.local/lib/oc/oc-tty   # oc tty; its root part: tty/install-root.sh (once)
 mkdir -p ~/.config/oc/profiles && install -m 644 "$here"/profiles/*.json ~/.config/oc/profiles/
 # role prompts for oc --pick; existing ones are kept, so your edits survive a reinstall
@@ -18,7 +19,7 @@ printf '#!/bin/sh\nexec oc ask "$@"\n' > ~/.local/bin/strata-ask && chmod 755 ~/
 if [ -f ~/.config/llama-swap/config.yaml ]; then install -m 644 "$here/llama-swap.yaml" ~/.config/llama-swap/config.yaml.shipped
   echo "kept your ~/.config/llama-swap/config.yaml (the shipped one is config.yaml.shipped)"
 else install -m 644 "$here/llama-swap.yaml" ~/.config/llama-swap/config.yaml; fi
-install -m 644 "$here/systemd/llama-swap.service" "$here/systemd/oc-gate.service" ~/.config/systemd/user/
+install -m 644 "$here/systemd/llama-swap.service" "$here/systemd/oc-gate.service" "$here/systemd/oc-guard.service" ~/.config/systemd/user/
 mkdir -p ~/.local/share/applications && install -m 644 "$here/oc-gui.desktop" ~/.local/share/applications/
 systemctl --user daemon-reload
 systemctl --user try-restart oc-gate.service llama-swap.service   # running ones pick up the new files
