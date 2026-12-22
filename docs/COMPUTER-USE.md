@@ -71,12 +71,13 @@ the 0-1000 grid) and one line of text to read back exactly. 2 runs of 6 points +
 | Holo-3.1-9B (`holo31`) | 13/14 | 0-1000 grid; one answer came back in pixels and missed | 2-3 s warm |
 | Strata NemoChonk + picture reader | 0 (every request HTTP 400) | | |
 | Strata NemoChonk, engine built from PR [#10332](https://github.com/Niko1221/Strata/pull/10332) | 14/14 | pixels | 75-90 s per 1600x1000 image (CPU picture reader) |
+| Strata NemoChonk, stock engine 0.1.88 (Strata 0.2.36+) | 14/14 | pixels | 81-121 s per 1600x1000 image (CPU picture reader) |
 
 - The big buttons on this test are forgiving; the GTK tests in section 1 have smaller targets and tell the models apart
   much more clearly.
 - NemoChonk's failure is a Strata 0.2.35 bug (issues [#10328](https://github.com/Niko1221/Strata/issues/10328) and
-  [#10384](https://github.com/Niko1221/Strata/issues/10384)); PR #10332 fixes it. Once that ships, `strata-nemochonk-vision`
-  should work as it is.
+  [#10384](https://github.com/Niko1221/Strata/issues/10384)). Strata 0.2.36 fixed it upstream, and the stock engine now
+  scores the same 14/14 as the PR [#10332](https://github.com/Niko1221/Strata/pull/10332) build, so no patched build is needed.
 - Strata's picture readers run on the CPU on a 16 GB card, so they don't use extra GPU memory.
 
 ## 4. NVIDIA NOCA

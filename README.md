@@ -113,7 +113,7 @@ Only one is loaded at a time; switching unloads the other.
 | `strata-qwen4` | Qwen4-35B-A3B GSQ-RCO-Q3_K_XXS | Strata | 64k | **The default.** ~220 tok/s, 48/48. |
 | `strata-qwen4-vision` | same, plus its picture reader (on the CPU) | Strata | 64k | Reads images: 14/14 on my image tests. |
 | `strata-nemochonk` | Mistral 5 Nano (NemoChonk-Nano-95B-A7B) Compact | Strata | 64k | Stronger on paper, ~70 tok/s, 48/48. |
-| `strata-nemochonk-vision` | same, plus its picture reader | Strata | 64k | Broken in Strata 0.2.35 (every image request fails, upstream issue [#10328](https://github.com/Niko1221/Strata/issues/10328); fixed by PR [#10332](https://github.com/Niko1221/Strata/pull/10332), 14/14 when I built it). |
+| `strata-nemochonk-vision` | same, plus its picture reader | Strata | 64k | Works since Strata 0.2.36 (14/14 on my image test with the stock engine; slow, ~80-120 s per screenshot on the CPU picture reader). 0.2.35 failed every image ([#10328](https://github.com/Niko1221/Strata/issues/10328)). |
 | `muse15` | Muse Glimmer 1.5 30B UD-IQ3_XXS + DFlash-2 drafter | llama.cpp | 32k | 100-142 tok/s with the drafter, 47/48. The drafter only fits with 32k and an 8-bit KV cache. |
 | `cascade3` | Nemotron-Labs Cascade-3 30B-A3B | llama.cpp | 64k | ~76 tok/s, 43/48. |
 | `holo31` | Holo-3.1-9B + vision projector | llama.cpp | 32k | Small computer-use model, answers click points on a 0-1000 grid. 13/14. |
