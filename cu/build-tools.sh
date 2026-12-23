@@ -12,7 +12,7 @@ if ! command -v Xvfb >/dev/null; then
   mirror=$(awk -F' = ' '/^Server/{print $2; exit}' /etc/pacman.d/mirrorlist | sed 's|\$repo|extra|; s|\$arch|x86_64|')
   f=xorg-server-xvfb-$v-x86_64.pkg.tar.zst
   curl -sfL -o "$tmp/$f" "$mirror/$f"; curl -sfL -o "$tmp/$f.sig" "$mirror/$f.sig"
-  gpg --homedir /etc/pacman.d/gnupg --verify "$tmp/$f.sig" "$tmp/$f" 2>&1 | grep -q "Good signature" || { echo "bad signature"; exit 1; }
+  LC_ALL=C gpg --homedir /etc/pacman.d/gnupg --verify "$tmp/$f.sig" "$tmp/$f" 2>&1 | grep -q "Good signature" || { echo "bad signature"; exit 1; }
   mkdir "$tmp/x"; tar -xf "$tmp/$f" -C "$tmp/x"; install -m755 "$tmp/x/usr/bin/Xvfb" "$HOME/.local/bin/Xvfb"
 fi
 x=/usr/share/wlr-protocols/unstable/wlr-virtual-pointer-unstable-v1.xml

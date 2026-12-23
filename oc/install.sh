@@ -19,6 +19,10 @@ printf '#!/bin/sh\nexec oc ask "$@"\n' > ~/.local/bin/strata-ask && chmod 755 ~/
 if [ -f ~/.config/llama-swap/config.yaml ]; then install -m 644 "$here/llama-swap.yaml" ~/.config/llama-swap/config.yaml.shipped
   echo "kept your ~/.config/llama-swap/config.yaml (the shipped one is config.yaml.shipped)"
 else install -m 644 "$here/llama-swap.yaml" ~/.config/llama-swap/config.yaml; fi
+# units are replaced; one that differs (your edits, or an older version) is saved next to it first
+for u in llama-swap.service oc-gate.service oc-guard.service; do d=~/.config/systemd/user/$u
+  if [ -f "$d" ] && ! cmp -s "$here/systemd/$u" "$d"; then b="$d.bak-$(date +%F-%H%M%S)"; cp "$d" "$b"; echo "replaced $u, the old one is $b"; fi
+done
 install -m 644 "$here/systemd/llama-swap.service" "$here/systemd/oc-gate.service" "$here/systemd/oc-guard.service" ~/.config/systemd/user/
 mkdir -p ~/.local/share/applications && install -m 644 "$here/oc-gui.desktop" ~/.local/share/applications/
 systemctl --user daemon-reload

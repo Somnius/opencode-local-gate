@@ -26,12 +26,14 @@ def trial(backend, model, task, i):
         goal = f"Open the {tab} tab, tick {item}, then press Apply."
         p = app(backend, "tabs", out, {})
         ok = lambda r: [k for k, v in r["state"].items() if v] == [item]
-    time.sleep(2.5); t = time.time(); steps = []
+    t = time.time(); steps = []
     try:
+        time.sleep(2.5); t = time.time()
         ans, n = cu_agent.run(goal, backend, model, 12, log=steps.append)
     except Exception as e:
         ans, n = f"error {e}", -1
-    time.sleep(1); p.kill()
+    finally:
+        time.sleep(1); p.kill()
     r = json.load(open(out)) if os.path.exists(out) else {}
     res = "PASS" if r and ok(r) else "FAIL"
     print(f"{backend} {model} {task} {i} {res} {time.time() - t:.0f}s steps={n} result={json.dumps(r)} | {goal} | " + " ; ".join(steps), flush=True)

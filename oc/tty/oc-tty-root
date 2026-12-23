@@ -72,16 +72,16 @@ envs=(HOME="$home" USER="$user" LOGNAME="$user" XDG_RUNTIME_DIR="/run/user/$PKEX
 if command -v kmscon >/dev/null; then
   # kmscon: a console with real fonts (Nerd Font glyphs) and full colour, no window manager. It runs as root for
   # the VT and the display, and starts the session as the user with runuser.
-  font="${OC_TTY_FONT:-$(runuser -u "$user" -- fc-match -f '%{family[0]}' monospace 2>/dev/null || echo monospace)}"
-  systemd-run --unit="$unit" --collect --description="oc on tty$vt (kmscon)" \
+  font="$(runuser -u "$user" -- fc-match -f '%{family[0]}' monospace 2>/dev/null || echo monospace)"
+  systemd-run --unit="$unit" --collect --expand-environment=no --description="oc on tty$vt (kmscon)" \
     -p Conflicts="getty@tty$vt.service autovt@tty$vt.service" -p WorkingDirectory="$dir" \
     -p ExecStopPost="-/usr/local/libexec/oc-tty-root --after $PKEXEC_UID $vt" \
-    /usr/local/libexec/oc-tty-root --watch "$PKEXEC_UID" "$vt" -- /usr/bin/kmscon --vt="$vt" --switchvt --term=xterm-256color --font-name="$font" --font-size="${OC_TTY_FONT_SIZE:-18}" \
+    /usr/local/libexec/oc-tty-root --watch "$PKEXEC_UID" "$vt" -- /usr/bin/kmscon --vt="$vt" --switchvt --term=xterm-256color --font-name="$font" --font-size=18 \
       --login -- /usr/bin/runuser -u "$user" -- /usr/bin/env -i "${envs[@]}" TERM=xterm-256color "$SESSION" "$@" \
     >/dev/null 2>&1 || fail "systemd-run failed"
   mode=kmscon
 else
-  systemd-run --unit="$unit" --collect --description="oc on tty$vt" \
+  systemd-run --unit="$unit" --collect --expand-environment=no --description="oc on tty$vt" \
     -p TTYPath="/dev/tty$vt" -p StandardInput=tty -p StandardOutput=tty -p StandardError=tty \
     -p TTYReset=yes -p TTYVHangup=yes -p PAMName=login -p User="$user" -p UtmpIdentifier="tty$vt" \
     -p Conflicts="getty@tty$vt.service autovt@tty$vt.service" \

@@ -27,8 +27,9 @@ video tools). That is 22% of a 64k window, and every new session pays it in prom
 
 Installed to `~/.config/oc/profiles/lean.json` by `oc/install.sh`.
 
-- **Skills:** deny all, then allow code-smells, risk-kiss-plan, functional-design, omarchy, orca-computer-use and
-  the built-in `opencode` skill.
+- **Skills:** deny all, then allow code-smells, risk-kiss-plan, plan, functional-design, omarchy, orca-computer-use
+  and the built-in `opencode` skill. `plan` is there because opencode lists risk-kiss-plan with the name `plan`, and
+  the model asks for either one. It only loads if a skill folder called `plan` exists.
 - **Code Mode extras:** deny generate_image, generate_video and classify.
 - **MCP:** deny `opencode-spinner_*` and `jev_*`.
 - **Agents:**
@@ -66,11 +67,11 @@ OC_PICK=1 oc              # same as --pick
   `opencode-default`. A role is a master prompt in `~/.config/oc/prompts/<role>.md`; it replaces opencode's base
   prompt for the build agent (opencode's agent `system` setting), while the skills list, AGENTS.md and the
   environment block are still added. `opencode-default` keeps opencode's own prompt. Each role also sets which skills
-  start ticked (coder: code-smells, risk-kiss-plan, functional-design, opencode; reviewer: code-smells; others:
+  start ticked (coder: code-smells, risk-kiss-plan, plan, functional-design, opencode; reviewer: code-smells; others:
   none). Add a role by dropping a `.md` file into that folder; `oc/install.sh` never overwrites edited ones.
 - The checklist lists every skill opencode would find for this folder (global and project skill folders, symlinks
   followed; id = folder name) plus the built-in `opencode` and `report`, and every MCP server in
-  `~/.config/opencode/opencode.json`. code-smells, risk-kiss-plan, functional-design and opencode start ticked.
+  `~/.config/opencode/opencode.json`. code-smells, risk-kiss-plan, plan, functional-design and opencode start ticked.
 - The choice becomes an overlay: deny every skill, allow the ticked ones, deny `<server>_*` for unticked servers, and
   deny image/video/classify. It is saved as `~/.local/state/oc/session-picks/<session id>.json` when opencode exits
   (the new session is found with `opencode session list`, created after the start time, same folder).
@@ -97,12 +98,14 @@ Behaviour on Strata Qwen4 (night of 2026-12-19/20, 3 runs each, `scratch/logs/`)
 
 | Test | live | lean | lean + `coder` role prompt |
 |---|---|---|---|
-| Skill choice (4 prompts x 3; `plan` counted as `risk-kiss-plan`) | 10/12 | 11/12 | 12/12 |
+| Skill choice (4 prompts x 3; skill loaded, `plan` counted as `risk-kiss-plan`) | 10/12 | 11/12 | 10/12 |
 | Coding eval (16 tasks x 3) | 48/48 | 48/48 | 48/48 |
 | Median s per task, t1-t10 / t11-t16 | 6 / 10.5 | 4.5 / 8 | 5 / 7 |
 
-The only skill-choice misses were on the planning prompt (s2): the model loaded no skill, or in the live setup the
-duplicate `plan`. With the `coder` prompt (which says to load a matching skill before starting) all 3 runs loaded it.
+The only skill-choice misses were on the planning prompt (s2). In the live and lean setups the model loaded no skill
+in those runs. With the `coder` prompt (which says to load a matching skill before starting) all 3 runs asked for a
+planning skill, but 2 of them asked for `plan`, which the profile denied. The profile allows `plan` now; I have not
+rerun the test or the token counts since.
 Three runs per prompt is small; this shows a direction, not a settled difference. Some `--pick` tests ran on the GPU
 during the lean and coder runs, which may have added a few seconds to a few tasks.
 

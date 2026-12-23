@@ -8,8 +8,10 @@ temp() { nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader,nounits 2>
 servers() { ps -eo pid=,comm=,args= | awk '$2=="llama-server" || $0 ~ /\/components\/shapes\/[^ ]*\/engine\// {print $1}'; }
 paused=""
 resume() { [ -n "$paused" ] && kill -CONT $paused 2>/dev/null; paused=""; }
-trap 'resume; exit 0' TERM INT HUP EXIT
+trap 'exit 0' TERM INT HUP; trap resume EXIT
 [ "$RESUME" -lt "$HOT" ] || { echo "OC_GUARD_RESUME must be below OC_GUARD_HOT" >&2; exit 2; }
+# a guard that was killed (-9) in a pause left the servers stopped; SIGCONT does nothing to running ones
+s=$(servers); [ -n "$s" ] && kill -CONT $s 2>/dev/null
 echo "$(date '+%F %T') start: pause at ${HOT}C, resume at ${RESUME}C" >> "$LOG"
 while :; do
   t=$(temp)
@@ -17,7 +19,10 @@ while :; do
     paused=$(servers | tr '\n' ' '); s=$(date +%s)
     if [ -n "$paused" ]; then
       kill -STOP $paused 2>/dev/null
-      while t=$(temp); [ -n "$t" ] && [ "$t" -gt "$RESUME" ]; do sleep 1; done
+      while t=$(temp); [ -n "$t" ] && [ "$t" -gt "$RESUME" ]; do
+        paused=$(servers | tr '\n' ' '); [ -n "$paused" ] && kill -STOP $paused 2>/dev/null   # one may start meanwhile
+        sleep 1
+      done
       resume; echo "$(date '+%F %T') paused $(( $(date +%s) - s ))s (hit ${HOT}C)" >> "$LOG"
     fi
   fi

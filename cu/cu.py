@@ -47,8 +47,8 @@ def env_for(backend):
     return e
 
 
-def run(backend, *cmd):
-    return subprocess.run(cmd, env=env_for(backend), capture_output=True, text=True, timeout=30)
+def run(backend, *cmd, timeout=30):
+    return subprocess.run(cmd, env=env_for(backend), capture_output=True, text=True, timeout=timeout)
 
 
 def shot(backend, path):
@@ -57,7 +57,7 @@ def shot(backend, path):
     else:
         r = run(backend, "grim", path)
     if r.returncode:
-        sys.exit(f"cu: screenshot failed: {r.stderr.strip()}")
+        raise RuntimeError(f"screenshot failed: {r.stderr.strip()}")
     return path
 
 
@@ -113,11 +113,10 @@ def to_pixels(x, y, w, h):
 
 def clickxy(backend, x, y):
     if backend == "x11":
-        run(backend, "xdotool", "mousemove", str(x), str(y), "click", "1")
-    else:
-        run(backend, "swaymsg", "-q", "seat", "-", "cursor", "set", str(x), str(y))
-        run(backend, "swaymsg", "-q", "seat", "-", "cursor", "press", "button1")
-        run(backend, "swaymsg", "-q", "seat", "-", "cursor", "release", "button1")
+        return run(backend, "xdotool", "mousemove", str(x), str(y), "click", "1")
+    rs = [run(backend, "swaymsg", "-q", "seat", "-", "cursor", *c)
+          for c in (("set", str(x), str(y)), ("press", "button1"), ("release", "button1"))]
+    return next((r for r in rs if r.returncode), rs[-1])
 
 
 def scroll(backend, x, y, direction="down", clicks=5):
@@ -133,33 +132,49 @@ def scroll(backend, x, y, direction="down", clicks=5):
 
 
 def type_text(backend, text):
+    limit = 30 + 0.05 * len(text)     # 30 ms per character plus a margin
     if backend == "x11":
-        run(backend, "xdotool", "type", "--delay", "30", text)
-    else:
-        run(backend, "wtype", "-s", "200", "-d", "30", text)
+        return run(backend, "xdotool", "type", "--delay", "30", "--", text, timeout=limit)
+    return run(backend, "wtype", "-s", "200", "-d", "30", "--", text, timeout=limit)
 
 
 ALIAS = {"enter": "Return", "return": "Return", "esc": "Escape", "escape": "Escape", "tab": "Tab", "space": "space",
          "backspace": "BackSpace", "del": "Delete", "delete": "Delete", "up": "Up", "down": "Down", "left": "Left",
          "right": "Right", "home": "Home", "end": "End", "pageup": "Prior", "pgup": "Prior", "pagedown": "Next",
-         "pgdn": "Next", "insert": "Insert"}
+         "pgdn": "Next", "insert": "Insert", "+": "plus", "-": "minus"}
 MODS = {"ctrl": "ctrl", "control": "ctrl", "alt": "alt", "shift": "shift", "super": "super", "win": "super",
-        "meta": "super", "cmd": "super"}
+        "meta": "super", "cmd": "super", "command": "super"}
 
 
 def parse_key(k):
-    """'Ctrl+S' -> (['ctrl'], 's'); 'enter' -> ([], 'Return'); 'F5' stays 'F5'."""
-    parts = [p.strip() for p in k.replace(" ", "").split("+") if p.strip()] or [k]
-    mods = [MODS[p.lower()] for p in parts[:-1] if p.lower() in MODS]
+    """'Ctrl+S' -> (['ctrl'], 's'); 'enter' -> ([], 'Return'); 'F5' stays 'F5'. ValueError on an unknown modifier."""
+    if k == " " or k.endswith("+ "):
+        k = k[:-1] + "space"
+    k = k.replace(" ", "")
+    parts = [p for p in k.split("+") if p] or [k]
+    if k == "+" or k.endswith("++"):     # the plus key itself: '+', 'ctrl++'
+        parts = [p for p in k[:-1].split("+") if p] + ["+"]
+    mods = []
+    for p in parts[:-1]:
+        m = MODS.get(re.sub("_[lr]$", "", p.lower()))
+        if not m:
+            raise ValueError(f"unknown modifier {p!r} in {k!r}")
+        mods.append(m)
     last = parts[-1]
     name = ALIAS.get(last.lower(), last.lower() if len(last) == 1 and mods else last)
     return mods, name
 
 
 def key(backend, k):
-    mods, name = parse_key(k)
+    try:
+        mods, name = parse_key(k)
+    except ValueError as e:
+        return subprocess.CompletedProcess([], 1, "", str(e))
     if backend == "x11":
-        return run(backend, "xdotool", "key", "+".join(mods + [name]))
+        r = run(backend, "xdotool", "key", "+".join(mods + [name]))
+        if "No such key name" in r.stderr:     # xdotool only warns about it
+            r.returncode = r.returncode or 1
+        return r
     wm = {"super": "logo"}
     argv = ["wtype", "-s", "200"]
     for m in mods:
@@ -187,19 +202,30 @@ def main():
     p.add_argument("cmd", choices=["shot", "locate", "click", "clickxy", "type", "key"])
     p.add_argument("args", nargs="*")
     a = p.parse_args()
+    try:
+        r = command(a)
+    except RuntimeError as e:
+        sys.exit(f"cu: {e}")
+    if r and r.returncode:
+        sys.exit(f"cu: {a.cmd} not sent: {r.stderr.strip()}")
+
+
+def command(a):
+    r = None
     if a.cmd == "shot":
         print(shot(a.backend, a.args[0] if a.args else os.path.join(STATE, "shot.png")))
     elif a.cmd in ("locate", "click"):
         x, y, unit, raw = locate(a.backend, a.model, " ".join(a.args))
         if a.cmd == "click":
-            clickxy(a.backend, x, y)
+            r = clickxy(a.backend, x, y)
         print(x, y, unit, json.dumps(raw))
     elif a.cmd == "clickxy":
-        clickxy(a.backend, int(a.args[0]), int(a.args[1]))
+        r = clickxy(a.backend, int(a.args[0]), int(a.args[1]))
     elif a.cmd == "type":
-        type_text(a.backend, " ".join(a.args))
+        r = type_text(a.backend, " ".join(a.args))
     elif a.cmd == "key":
-        key(a.backend, a.args[0])
+        r = key(a.backend, a.args[0])
+    return r
 
 
 if __name__ == "__main__":

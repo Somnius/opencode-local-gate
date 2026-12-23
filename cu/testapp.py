@@ -2,11 +2,11 @@
 """Small GTK4 test window for the computer-use eval. Writes what was clicked/typed to a JSON file."""
 import sys, json, gi
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk, GLib
+from gi.repository import Gtk, Gio, GLib
 mode, out, cfg = sys.argv[1], sys.argv[2], json.loads(sys.argv[3])
 def done(d):
     json.dump(d, open(out, "w")); GLib.timeout_add(300, lambda: sys.exit(0))
-app = Gtk.Application(application_id="local.cutest")
+app = Gtk.Application(application_id="local.cutest", flags=Gio.ApplicationFlags.NON_UNIQUE)
 def on_activate(a):
     w = Gtk.ApplicationWindow(application=a, title="CU test")
     w.set_default_size(1500, 900)

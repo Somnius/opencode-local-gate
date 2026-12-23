@@ -76,6 +76,112 @@
       "context": 65536,
       "input": 61440
      }
+    },
+    "strata-qwen4-vision": {
+     "name": "Qwen4-35B-A3B (Strata) + vision",
+     "type": "chat",
+     "capabilities": {
+      "tools": true,
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 65536,
+      "input": 61440
+     }
+    },
+    "strata-nemochonk-vision": {
+     "name": "NemoChonk-Nano-95B-A7B Compact (Strata) + vision",
+     "type": "chat",
+     "capabilities": {
+      "tools": true,
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 65536,
+      "input": 61440
+     }
+    },
+    "muse15": {
+     "name": "Muse Glimmer 1.5 30B + DFlash-2 (llama.cpp)",
+     "type": "chat",
+     "capabilities": {
+      "tools": true,
+      "input": [
+       "text"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 32768,
+      "input": 28672
+     }
+    },
+    "cascade3": {
+     "name": "Cascade-3 30B-A3B (llama.cpp)",
+     "type": "chat",
+     "capabilities": {
+      "tools": true,
+      "input": [
+       "text"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 65536,
+      "input": 61440
+     }
+    },
+    "holo31": {
+     "name": "Holo-3.1-9B (llama.cpp)",
+     "type": "chat",
+     "capabilities": {
+      "tools": true,
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 32768,
+      "input": 28672
+     }
+    },
+    "holo4": {
+     "name": "Holo4-35B-A3B (llama.cpp)",
+     "type": "chat",
+     "capabilities": {
+      "tools": true,
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "limit": {
+      "context": 32768,
+      "input": 28672
+     }
     }
    }
   }

@@ -28,7 +28,7 @@ start_wayland() {
     sock=$(ls -t "$RUN"/sway-ipc.*.sock 2>/dev/null | head -n1 || true)
     [ -n "$wl" ] && [ -n "$sock" ] && break
   done
-  [ -n "${wl:-}" ] && [ "$wl" != "${WAYLAND_DISPLAY:-}" ] || { echo "could not find the sandbox socket"; exit 1; }
+  [ -n "${wl:-}" ] && [ "$wl" != "${WAYLAND_DISPLAY:-}" ] || { echo "could not find the sandbox socket"; pkill -f "^sway -c $here/sway-sandbox.conf" || true; exit 1; }
   echo "$wl $sock" >"$STATE/wayland"
   WAYLAND_DISPLAY=$wl setsid -f cu-vptr-hold >"$STATE/vptr.log" 2>&1
   echo "wayland sandbox on $wl (1600x1000)"
@@ -45,6 +45,7 @@ stop() {
         SWAYSOCK=$sock swaymsg -q exit 2>/dev/null || true
         rm -f "$STATE/wayland"
       fi
+      pkill -f "^sway -c $here/sway-sandbox.conf" || true     # also one whose start timed out
       pkill -x cu-vptr-hold || true ;;
   esac
   pkill -f "imv .*$STATE/view-" 2>/dev/null || true
@@ -64,6 +65,6 @@ case ${1:-} in
   view) view "${2:-x11}" ;;
   status)
     pgrep -f "^Xvfb :5 " >/dev/null && echo "x11: running on :5" || echo "x11: stopped"
-    [ -f "$STATE/wayland" ] && echo "wayland: running on $(cut -d' ' -f1 "$STATE/wayland")" || echo "wayland: stopped" ;;
+    [ -f "$STATE/wayland" ] && pgrep -f "sway -c $here/sway-sandbox.conf" >/dev/null && echo "wayland: running on $(cut -d' ' -f1 "$STATE/wayland")" || echo "wayland: stopped" ;;
   *) sed -n '2,7p' "$0"; exit 1 ;;
 esac

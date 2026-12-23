@@ -42,10 +42,10 @@ hbar("write-speed.svg", "Writing speed on one RTX 4080 SUPER (16 GB)", "tok/s",
       ("DeepSeek V4.1 Flash (223 GB), llama.cpp", 4, False)],
      "Short prompts, warm model. Strata with MTP drafting. Muse: low end of 100-142 tok/s. DeepSeek streams from RAM and SSD.")
 hbar("task-time.svg", "Median seconds per coding task (easy set, 10 tasks x 3)", "s",
-     [("Qwen4-35B-A3B, Strata", 7, True), ("Muse Glimmer 1.5, llama.cpp", 17, False),
-      ("Qwen3.8-27B, llama.cpp", 30, False), ("NemoChonk-Nano-95B-A7B, Strata", 32, False),
-      ("Qwen4-35B-A3B, llama.cpp", 34, False), ("Cascade-3 30B-A3B, llama.cpp", 50, False)],
-     "Lower is better. Run through opencode, 300-600 s cap per run.")
+     [("Qwen4-35B-A3B, Strata", 7, True), ("Muse Glimmer 1.5, llama.cpp", 18, False),
+      ("Qwen3.8-27B, llama.cpp", 29, False), ("Qwen4-35B-A3B, llama.cpp", 29.5, False),
+      ("NemoChonk-Nano-95B-A7B, Strata", 33, False), ("Cascade-3 30B-A3B, llama.cpp", 57.5, False)],
+     "Lower is better. All 30 runs count, failed ones too. Run through opencode, 300-900 s cap per run.")
 hbar("eval-score.svg", "Coding eval: runs passed out of 48 (16 tasks x 3)", "of 48",
      [("Qwen4-35B-A3B, Strata", 48, True), ("NemoChonk-Nano-95B-A7B, Strata", 48, False),
       ("Qwen4-35B-A3B, llama.cpp", 48, False), ("Qwen3.8-27B, llama.cpp", 48, False),
@@ -54,7 +54,7 @@ hbar("eval-score.svg", "Coding eval: runs passed out of 48 (16 tasks x 3)", "of 
 hbar("vision.svg", "Image tests: click points and text reading (14 per model)", "of 14",
      [("Qwen4-35B-A3B + picture reader, Strata", 14, True), ("Holo-3.1-9B, llama.cpp", 13, False),
       ("NemoChonk + picture reader, Strata 0.2.35", 0, False)],
-     "6 buttons on a 1600x1000 screen + one line of text, 2 runs. NemoChonk: upstream bug, every image request fails.")
+     "6 buttons on a 1600x1000 screen + one line of text, 2 runs. NemoChonk: a bug in 0.2.35, fixed in 0.2.36.")
 hbar("computer-use.svg", "Computer use on real apps: runs passed out of 48 (8 tasks x 3, X11 + Wayland)", "of 48",
      [("Holo4-35B-A3B, llama.cpp", 46, True), ("Holo-3.1-9B, llama.cpp", 32, False)],
      "Chromium pages and LibreOffice Calc in a headless sandbox, judged by end state. Median per task: Holo4 ~72 s, Holo-3.1 ~39 s.")

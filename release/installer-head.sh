@@ -2,14 +2,14 @@
 # opencode-local-gate installer (self-extracting). Run: bash opencode-local-gate-VERSION.run [--help]
 # It checks the system, shows what it found and what it can do, and only does what you pick.
 set -uo pipefail
-VERSION="@VERSION@"
+OLG_VERSION="@VERSION@"   # not VERSION: /etc/os-release sets that
 LLAMA_SWAP_TAG="v284"; LLAMA_SWAP_VER="284"
 LOG="${XDG_STATE_HOME:-$HOME/.local/state}/oc/installer.log"
 BOLD=$'\e[1m'; DIM=$'\e[2m'; RED=$'\e[31m'; GRN=$'\e[32m'; YEL=$'\e[33m'; RST=$'\e[0m'
 [ -t 1 ] || { BOLD=; DIM=; RED=; GRN=; YEL=; RST=; }
 
 usage() { cat <<EOF
-opencode-local-gate $VERSION installer
+opencode-local-gate $OLG_VERSION installer
 
   bash $0            interactive: check the system, pick what to install, confirm
   bash $0 --check    only show what was found, change nothing
@@ -46,7 +46,7 @@ if have nvidia-smi; then GPU="$(nvidia-smi --query-gpu=name --format=csv,noheade
 RAM_GB="$(awk '/MemTotal/ {printf "%d", $2/1048576}' /proc/meminfo)"
 
 echo
-echo "${BOLD}opencode-local-gate $VERSION${RST}"
+echo "${BOLD}opencode-local-gate $OLG_VERSION${RST}"
 echo
 echo "${BOLD}System${RST}"
 note "OS: $OS_NAME ($ARCH)$([ $IS_OMARCHY = 1 ] && [[ "$OS_NAME" != *Omarchy* ]] && echo ', Omarchy')"
@@ -66,7 +66,7 @@ chk "flock" flock util-linux
 chk "gum (menus, oc --pick)" gum gum
 chk "opencode" opencode opencode
 if have systemctl && systemctl --user show-environment >/dev/null 2>&1; then ok "systemd user session"; else no "systemd user session (required)"; fi
-HAVE_SWAP=0; { have llama-swap || [ -x "$HOME/.local/bin/llama-swap" ]; } && HAVE_SWAP=1
+HAVE_SWAP=0; [ -x "$HOME/.local/bin/llama-swap" ] && HAVE_SWAP=1   # the path the systemd unit runs, not just any on PATH
 [ $HAVE_SWAP = 1 ] && ok "llama-swap" || no "llama-swap (missing)"
 HAVE_STRATA=0; { have strata || [ -x "$HOME/.local/bin/strata" ]; } && HAVE_STRATA=1
 [ $HAVE_STRATA = 1 ] && ok "Strata" || note "Strata not installed (optional: the fast engine; llama.cpp works too)"
@@ -129,7 +129,8 @@ fail() { no "$*"; echo "log: $LOG"; exit 1; }
 for s in "${CHOSEN[@]}"; do
   echo; say "${BOLD}== ${DESC[$s]}${RST}"
   case "$s" in
-    pkgs) sudo pacman -S --needed "${MISSING_PKGS[@]}" || fail "pacman failed" ;;
+    pkgs) nc=(); [ "${1:-}" = --yes ] && nc=(--noconfirm)
+          sudo pacman -S --needed "${nc[@]}" "${MISSING_PKGS[@]}" || fail "pacman failed" ;;
     pkghint) note "install these with your package manager: ${MISSING_PKGS[*]}"
              note "opencode: see https://opencode.ai/docs  gum: https://github.com/charmbracelet/gum" ;;
     swap)

@@ -93,12 +93,12 @@ environment block on top.
 
 | Role | For | Skills ticked by default |
 |---|---|---|
-| `coder` | changes in a repo, runs the tests after editing | code-smells, risk-kiss-plan, functional-design, opencode |
+| `coder` | changes in a repo, runs the tests after editing | code-smells, risk-kiss-plan, plan, functional-design, opencode |
 | `reviewer` | reads a diff and reports real bugs, changes nothing | code-smells |
 | `writer` | drafts and edits text in your voice, never invents facts | none |
 | `translator` | keeps formatting, code and placeholders, consistent terms | none |
 | `researcher` | searches first, cites every claim, says what's unverified | none |
-| `opencode-default` | opencode's own prompt | code-smells, risk-kiss-plan, opencode |
+| `opencode-default` | opencode's own prompt | code-smells, risk-kiss-plan, plan, opencode |
 
 The prompts are plain Markdown in `~/.config/oc/prompts/` (the installer copies them from `oc/profiles/prompts/`).
 Edit them there, or drop a new `name.md` in that folder and it shows up as a new role. Reinstalling never
@@ -155,7 +155,10 @@ Fewer tokens up front means less to read before every new session, and more room
 |---|---|---|---|
 | Coding eval, Qwen4-35B-A3B on Strata (16 tasks x 3) | 48/48 | 48/48 | 48/48 |
 | Median seconds per task, easy / harder | 6 / 10.5 | 4.5 / 8 | 5 / 7 |
-| Picks the right skill (4 prompts x 3) | 10/12 | 11/12 | **12/12** |
+| Loads the right skill (4 prompts x 3) | 10/12 | 11/12 | 10/12 |
+
+With the `coder` role, 2 of the 3 planning runs asked for the skill as `plan`, which the profile denied. It allows that
+name now, but I haven't rerun the test.
 
 RAM in use while Strata is loaded: about 52 of 62 GB, the same in all three.
 
@@ -297,7 +300,8 @@ plus the Omarchy widget if you have Omarchy. No root. After that:
 Tests:
 
 ```
-python3 -I oc/tests/test_gate.py   # 21 checks, no GPU needed
+python3 -I oc/tests/test_gate.py   # no GPU needed, all should pass
+python3 -I oc/tests/test_gate_edge.py   # clients that leave, idle clocks, priority requests
 oc/tests/test_stack.sh             # 18 checks on the real GPU: cold start, sharing, swap, unload, speed
 ```
 

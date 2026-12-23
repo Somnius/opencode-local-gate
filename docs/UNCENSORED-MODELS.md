@@ -107,7 +107,7 @@ Can each model in the `oc` stack be replaced by an uncensored version without lo
 
 - **On llama.cpp, the uncensored builds are drop-in replacements:** `qwen4-unsloth-unc`, `qwen3.8-27b-unc`, `muse15-unc` and `cascade3-unc` have the same speed (Cascade-3's is a bit faster), coding results within noise of the originals, and no refusals.
 - **For the default `strata-qwen4`, keep the stock build for daily coding.** The uncensored Strata build codes just as well but writes about a third slower. Use `strata-qwen4-unc` when a task gets refused.
-- **All `-unc` models are already in llama-swap and opencode's `local` provider,** so switching is just picking the model.
+- **The `-unc` entries are in my own config, not in the shipped one.** To add one, copy the original's entry in `~/.config/llama-swap/config.yaml`, change the id and the model path (for Strata, the run config), and add the same id to opencode's `local` provider. After that, switching is just picking the model.
 
 ## 8. Files
 

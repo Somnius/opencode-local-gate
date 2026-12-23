@@ -18,6 +18,11 @@
   },
   {
    "action": "skill",
+   "resource": "plan",
+   "effect": "allow"
+  },
+  {
+   "action": "skill",
    "resource": "functional-design",
    "effect": "allow"
   },

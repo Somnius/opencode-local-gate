@@ -79,24 +79,33 @@ def run(goal, backend, model, steps, log=print):
         try:
             a = json.loads(tc["function"]["arguments"] or "{}")
         except json.JSONDecodeError:
+            a = None
+        bad = not isinstance(a, dict)
+        if bad:
             a = {}
         log(f"step {i} ({time.time() - t:.1f}s): {name} {json.dumps(a)}"); result = "done"
         msgs.append({"role": "assistant", "content": m.get("content") or "", "tool_calls": [tc]})
-        if name == "answer":
+        r = None
+        if bad:
+            result = "error: the arguments are not valid JSON, nothing was done"
+        elif name == "answer":
             return a.get("content", ""), i
-        if name == "click":
-            px, py, _ = cu.to_pixels(float(a.get("x", 0)), float(a.get("y", 0)), w, h); cu.clickxy(backend, px, py)
+        elif name == "click":
+            try:
+                px, py, _ = cu.to_pixels(float(a["x"]), float(a["y"]), w, h)
+            except (KeyError, TypeError, ValueError):
+                result = "error: click needs integer x and y"
+            else:
+                r = cu.clickxy(backend, px, py)
         elif name == "scroll":
             px, py, _ = cu.to_pixels(float(a.get("x", 500)), float(a.get("y", 500)), w, h)
             r = cu.scroll(backend, px, py, a.get("direction", "down"), max(1, min(15, int(a.get("amount") or 5))))
-            if r.returncode:
-                result = "error: " + (r.stderr.strip() or "scroll not sent")[:200]
         elif name == "type_text":
-            cu.type_text(backend, a.get("text", ""))
+            r = cu.type_text(backend, a.get("text", ""))
         elif name == "press_key":
             r = cu.key(backend, a.get("key", ""))
-            if r.returncode:
-                result = "error: " + (r.stderr.strip() or "key not sent")[:200]
+        if r and r.returncode:
+            result = "error: " + (r.stderr.strip() or f"{name} not sent")[:200]
         time.sleep(1.0)
         shot = cu.shot(backend, os.path.join(tmp, f"s{i}.png"))
         msgs.append({"role": "tool", "tool_call_id": tc.get("id", ""), "content": result})
@@ -110,5 +119,8 @@ if __name__ == "__main__":
     ap.add_argument("goal"); ap.add_argument("--backend", default=os.environ.get("CU_BACKEND", "x11"))
     ap.add_argument("--model", default=os.environ.get("CU_MODEL", "holo4")); ap.add_argument("--steps", type=int, default=15)
     a = ap.parse_args()
-    ans, n = run(a.goal, a.backend, a.model, a.steps)
+    try:
+        ans, n = run(a.goal, a.backend, a.model, a.steps)
+    except RuntimeError as e:
+        sys.exit(f"cu: {e}")
     print(f"RESULT steps={n} answer={ans!r}")

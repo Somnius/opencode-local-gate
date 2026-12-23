@@ -14,7 +14,9 @@ def ask(model):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("--seq", default="strata-qwen4,holo31,strata-qwen4,holo4,strata-qwen4")
     ap.add_argument("--rounds", type=int, default=2); a = ap.parse_args()
+    prev = None
     for r in range(a.rounds):
         for m in a.seq.split(","):
             cold = ask(m); warm = ask(m)
-            print(f"round {r} {m:16s} cold {cold:6.1f}s  warm {warm:5.2f}s", flush=True)
+            c = "(already loaded)" if m == prev else f"cold {cold:6.1f}s"; prev = m
+            print(f"round {r} {m:16s} {c}  warm {warm:5.2f}s", flush=True)

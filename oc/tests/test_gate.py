@@ -12,7 +12,14 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GATE = os.path.join(HERE, "..", "oc-gate.py")
-UP_PORT, GATE_PORT = 18091, 18090
+
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0)); return s.getsockname()[1]
+
+
+UP_PORT, GATE_PORT = free_port(), free_port()     # own ports: two runs at once don't disturb each other
 EVENTS = []          # (t, kind, session, tag)
 LOCK = threading.Lock()
 ACTIVE = [0, 0]      # current, max seen
@@ -100,18 +107,7 @@ def session_a(n, gap, dur):
         post("A", f"A{i}", dur); time.sleep(gap)
 
 
-def free_ports():
-    for port in (GATE_PORT, UP_PORT):
-        out = subprocess.run(["ss", "-ltnpH", f"sport = :{port}"], capture_output=True, text=True).stdout
-        for part in out.split("pid=")[1:]:
-            pid = int(part.split(",")[0])
-            if pid != os.getpid():
-                os.kill(pid, 15)
-    time.sleep(0.5)
-
-
 if __name__ == "__main__":
-    free_ports()
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", UP_PORT), Fake)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
 
@@ -188,11 +184,11 @@ if __name__ == "__main__":
               b"x-opencode-session: W\r\ncontent-length: %d\r\n\r\n%s" % (len(body), body))
     time.sleep(0.5); s.close()
     th.join(); time.sleep(1.5)
-    check("G9 a client that left the queue is never sent to the backend", "GONE" not in order(), order())
     check("G9 the queue is empty afterwards", status()["waiting"] == [], status())
 
     # G10: a client that disconnects before the first byte frees the gate at once (upstream connection closed)
     time.sleep(3.5)   # let H's hold expire so K gets the gate and its request reaches the backend
+    check("G9 a client that left the queue is never sent to the backend", "GONE" not in order(), order())
     reset()
     s = socket.create_connection(("127.0.0.1", GATE_PORT))
     body = json.dumps({"tag": "CUT", "dur": 6.0}).encode()
@@ -285,17 +281,16 @@ if __name__ == "__main__":
     # priority one-shot from the same client does not hand it to the session interrupted earlier
     g.terminate(); g.wait(); g = start_gate(idle=3, maxhold=600)
     reset()
-    th = threading.Thread(target=lambda: [post("A17", "a0", 0.6), time.sleep(0.3), post("A17", "a1", 0.2)]); th.start()
+    th = threading.Thread(target=post, args=("A17", "a0", 0.6)); th.start()
     time.sleep(0.2)
     post("SR", "p0", 0.2, priority=True)               # cuts in, no one-shot: SR keeps the gate
-    th.join(timeout=0.1)
     post("SR", "p1", 0.2, oneshot=True, priority=True)  # SR's own request, no cut-in now
     th.join()
-    check("G17 stale cut-in record not used", status()["holder"] in (None, "A17") and order().count("a1") == 1, f"{order()} {status()}")
+    check("G17 stale cut-in record not used", status()["holder"] is None and order() == ["a0", "p0", "p1"], f"{order()} {status()}")
 
     # G8: upstream down -> clear 502, gate keeps running
     g.terminate(); g.wait()
-    env = dict(os.environ, GATE_LISTEN=f"127.0.0.1:{GATE_PORT}", UPSTREAM="http://127.0.0.1:18099", IDLE_RELEASE="1")
+    env = dict(os.environ, GATE_LISTEN=f"127.0.0.1:{GATE_PORT}", UPSTREAM=f"http://127.0.0.1:{free_port()}", IDLE_RELEASE="1")
     g = subprocess.Popen([sys.executable, "-I", GATE], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
     for _ in range(50):
         try:

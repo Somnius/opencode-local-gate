@@ -60,6 +60,23 @@ try: d=json.load(sys.stdin)
 except Exception: sys.exit()
 for m in d.get("running",[]): print(m.get("model"), m.get("state",""))' ; }
 
+# How many oc sessions hold the shared lock. /proc/locks, not lsof: the bar widget asks every 10 s and lsof scans every
+# open file on the system (2 s of CPU).
+sessions() {
+  awk -v i=":$(stat -c %i "$LOCK" 2>/dev/null || echo none)" \
+    '$2=="FLOCK" && $4=="READ" && substr($6,length($6)-length(i)+1)==i {n++} END{print n+0}' /proc/locks
+}
+
+unload_gpu() {  # unload the models that use the GPU; a CPU-only one (an app's embeddings) is not oc's to stop
+  local m rc=0
+  for m in $(curl -sf -m 3 "$SWAP/running" 2>/dev/null | python3 -I -c 'import sys,json,re
+for m in json.load(sys.stdin).get("running",[]):
+    if not re.search(r"(-ngl|--n-gpu-layers|--gpu-layers)[ =]+0(\s|$)", m.get("cmd") or ""): print(m["model"])'); do
+    curl -sf -m 120 -X POST "$SWAP/api/models/unload/$m" >/dev/null 2>&1 && log "unloaded $m" || rc=1
+  done
+  return $rc
+}
+
 unload_all() { curl -sf -m 120 -X POST "$SWAP/api/models/unload" >/dev/null 2>&1; }
 
 gate_state() {  # prints busy (request in flight or waiting), recent (used less than idle-release ago) or idle
@@ -84,7 +101,7 @@ reap() {
   [ "$st" = idle ] || { log "reap: gate still in use after 3 min (another client); leaving the model to the ttl"; return; }
   exec 8>>"$LOCK"; flock -xn 8 || { log "reap: a new session started; keeping the model"; return; }
   if [ -n "$(running_models)" ]; then
-    unload_all && log "last session ended: unloaded" || log "unload failed"
+    unload_gpu && log "last session ended: unloaded" || log "unload failed"
   fi
   flock -u 8
 }
@@ -150,14 +167,16 @@ finish() {
   flock -u 9
   if flock -xn 9; then
     flock -u 9; exec 9>&-
+    # its own unit, so it outlives an oc tty console; before say, because a closed stderr (| head) would end us there
+    local self; self=$(realpath "$0")
+    systemd-run --user --quiet --collect "$self" _reap >/dev/null 2>&1 || setsid -f "$self" _reap </dev/null >/dev/null 2>&1
     say "last session closed: the model is unloaded once the gate has been idle (45 s by default)"
-    setsid -f "$0" _reap </dev/null >/dev/null 2>&1
   fi
 }
 
 cmd_status() {
   local n
-  n=$(lsof -t "$LOCK" 2>/dev/null | sort -u | wc -l)
+  n=$(sessions)
   echo "sessions (oc processes holding the lock): $n"
   echo "services: llama-swap $(systemctl --user is-active llama-swap.service), oc-gate $(systemctl --user is-active oc-gate.service)"
   local rm; rm=$(running_models); echo "running model: ${rm:-none}"
@@ -168,17 +187,19 @@ cmd_status() {
 
 cmd_status_json() {  # one line of JSON for the bar widget
   local n g v
-  n=$(lsof -t "$LOCK" 2>/dev/null | sort -u | wc -l)
+  n=$(sessions)
   g=$(curl -sf -m 2 "$GATE/gate/status" 2>/dev/null) || g=null
   v=$(nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader,nounits 2>/dev/null | head -1)
   N="$n" G="$g" V="$v" M="$(running_models)" \
   S1="$(systemctl --user is-active llama-swap.service)" S2="$(systemctl --user is-active oc-gate.service)" \
   python3 -I -c 'import os,json
-e=os.environ; v=[x.strip() for x in e["V"].split(",")] if e["V"] else []
+e=os.environ; v=[x.strip() for x in e["V"].split(",")]
+if len(v)!=2 or not all(x.isdigit() for x in v): v=[]   # nvidia-smi prints its errors on stdout
 mem={l.split()[0]:int(l.split()[1])//1024 for l in open("/proc/meminfo") if l.split()[0] in ("MemTotal:","MemAvailable:")}
 try: g=json.loads(e["G"])
 except Exception: g=None
-mm=(e["M"].split("\n")[0].split()+[None,None])[:2]
+ms=[(l.split()+[""])[:2] for l in e["M"].split("\n") if l.strip()]   # an embedding model may run beside the chat model
+mm=[" + ".join(m[0] for m in ms), next((m[1] for m in ms if m[1]!="ready"),"ready")] if ms else [None,None]
 print(json.dumps({"sessions":int(e["N"]),"gate_service":e["S2"]=="active","model":mm[0],"model_state":mm[1],
  "services":e["S1"]=="active" or e["S2"]=="active","gate":g,
  "vram_used_mib":int(v[0]) if v else None,"vram_total_mib":int(v[1]) if len(v)>1 else None,
@@ -189,7 +210,7 @@ case "${1:-}" in
   status) if [ "${2:-}" = --json ]; then cmd_status_json; else cmd_status; fi; exit ;;
   _reap) reap; exit ;;
   unload|stop)
-    n=$(lsof -t "$LOCK" 2>/dev/null | sort -u | wc -l)
+    n=$(sessions)
     if [ "$n" -gt 0 ] || [ "$(gate_state)" = busy ]; then
       if [ "$1" = unload ]; then w="They lose the model until their next request (it reloads)."
       else w="Their requests fail until the next oc starts the services again."; fi
@@ -220,8 +241,9 @@ for m in r:
     case "${2:-}" in
       on)
         if [ -n "${3:-}" ]; then
-          hot=$3; res=${4:-$(( $3 - 13 ))}
-          [[ "$hot" =~ ^[0-9]+$ && "$res" =~ ^[0-9]+$ && "$res" -lt "$hot" ]] || { say "usage: oc guard on [HOT [RESUME]], RESUME below HOT"; exit 2; }
+          hot=$3; res=${4:-}; num='^[1-9][0-9]{0,2}$'
+          [ -z "$res" ] && [[ "$hot" =~ $num ]] && res=$((hot - 13))
+          [[ "$hot" =~ $num && "$res" =~ $num && "$res" -lt "$hot" ]] || { say "usage: oc guard on [HOT [RESUME]], RESUME below HOT"; exit 2; }
           mkdir -p "${env%/*}"; printf 'OC_GUARD_HOT=%s\nOC_GUARD_RESUME=%s\n' "$hot" "$res" > "$env"
         fi
         systemctl --user enable oc-guard.service >/dev/null 2>&1
@@ -237,7 +259,7 @@ for m in r:
       *) say "usage: oc guard [on [HOT [RESUME]]|off|status]"; exit 2 ;;
     esac; exit ;;
   log) exec tail -n 40 -F "$STATE/oc.log" "$STATE/oc-gate.log" "$STATE/llama-swap.log" ;;
-  -h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit ;;
+  -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit ;;
 esac
 
 client="$OPENCODE"

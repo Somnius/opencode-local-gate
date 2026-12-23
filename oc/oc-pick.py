@@ -19,9 +19,10 @@ STATE = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "oc" / "
 CONFS = [HOME / ".config/opencode/opencode.json", HOME / ".config/opencode/opencode.jsonc"]
 PROMPTS = HOME / ".config/oc/prompts"
 DEFAULT_ROLE = "coder"
-# skills ticked by default per role; a role not listed here starts with none ticked
-ROLE_SKILLS = {"coder": {"code-smells", "risk-kiss-plan", "functional-design", "opencode"},
-               "reviewer": {"code-smells"}, "opencode-default": {"code-smells", "risk-kiss-plan", "opencode"}}
+# skills ticked by default per role; a role not listed here starts with none ticked. opencode shows risk-kiss-plan
+# with the name "plan", so models ask for either id: both start ticked (only the ones installed are listed)
+ROLE_SKILLS = {"coder": {"code-smells", "risk-kiss-plan", "plan", "functional-design", "opencode"},
+               "reviewer": {"code-smells"}, "opencode-default": {"code-smells", "risk-kiss-plan", "plan", "opencode"}}
 BUILTIN = ["opencode", "report"]
 
 

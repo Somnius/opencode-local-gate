@@ -21,8 +21,8 @@ responses, embeddings, infill or rerank, also under /upstream/<model>/...) are g
   handed over as soon as the holder has nothing in flight, so one session cannot starve the others.
 - Only one request is forwarded at a time even inside the holding session (the backend serves one anyway).
 - A client that disconnects while waiting leaves the queue. A client that disconnects while its request is being
-  answered (also before the first byte) makes the gate close the upstream connection, which stops the generation,
-  and the gate moves on.
+  answered (before the first byte, or between two of them) makes the gate close the upstream connection, which stops
+  the generation, and the gate moves on. So does a client that stays connected but reads nothing for CLIENT_TIMEOUT.
 
 GET /gate/status returns JSON: holder, in_flight, waiting sessions, seconds since the last request finished.
 Everything else (GET /v1/models, /health, /running, /api/...) passes through without gating.
@@ -44,7 +44,7 @@ UPSTREAM = urllib.parse.urlsplit(os.environ.get("UPSTREAM", "http://127.0.0.1:62
 IDLE_RELEASE = float(os.environ.get("IDLE_RELEASE", "45"))
 MAX_HOLD = float(os.environ.get("MAX_HOLD", "1800"))
 UPSTREAM_TIMEOUT = float(os.environ.get("UPSTREAM_TIMEOUT", "3600"))
-CLIENT_TIMEOUT = float(os.environ.get("CLIENT_TIMEOUT", "120"))   # reading a request body from a client
+CLIENT_TIMEOUT = float(os.environ.get("CLIENT_TIMEOUT", "120"))   # reading a request body from a client, or one write to it
 MAX_BODY = int(os.environ.get("MAX_BODY", str(64 * 1024 * 1024)))
 GATED_SUFFIX = ("/chat/completions", "/completions", "/completion", "/messages", "/responses", "/embeddings",
                 "/infill", "/rerank")
@@ -80,7 +80,8 @@ class Gate:
         self.holder = None        # session id holding the gate
         self.since = 0.0          # when the holder got it
         self.in_flight = 0        # requests being forwarded (0 or 1)
-        self.last_end = 0.0       # when the last forwarded request finished
+        self.last_end = 0.0       # the holder's idle clock: when its last request finished
+        self.last_done = 0.0      # when the last forwarded request of any session finished (for the status)
         self.queue = []           # session ids waiting, in arrival order (each once)
         self.waiters = {}         # session id -> number of its requests waiting
         self.prio = {}            # session id -> number of its waiting requests marked x-oc-priority
@@ -125,6 +126,7 @@ class Gate:
             self.waiters[sid] = self.waiters.get(sid, 0) + 1
             if priority:
                 self.prio[sid] = self.prio.get(sid, 0) + 1
+            gone = False
             try:
                 while True:
                     now = time.time()
@@ -136,9 +138,13 @@ class Gate:
                         break
                     self.cv.wait(timeout=1.0)           # re-check deadlines and the client every second
                     if not alive():
+                        gone = True
                         raise ClientGone()
             finally:
                 self._leave(sid, priority)
+                if gone and self.paused and self.holder == sid and not self.in_flight and not self.waiters.get(sid):
+                    paused, self.paused = self.paused, None     # the one-shot that was to hand the gate back has left
+                    self._hand_back(paused, time.time())
                 self.cv.notify_all()
             if self.holder != sid:
                 log(f"gate -> {sid} (was {self.holder}, waiting {len(self.queue)})")
@@ -146,27 +152,36 @@ class Gate:
                 self.paused = (self.holder, self.since, self.last_end) if priority and self.holder is not None else None
                 # new holder: its idle clock starts now, not at the previous holder's last request
                 self.holder, self.since, self.last_end = sid, time.time(), time.time()
+            elif time.time() - self.last_end >= IDLE_RELEASE:
+                self.since = time.time()    # back after its idle release ran out, nobody waited: a new hold (MAX_HOLD)
             self.in_flight += 1
+
+    def _hand_back(self, paused, now):
+        """A one-shot holder is done. Back to the session a priority one-shot interrupted, else the gate is free."""
+        if paused and self.since - paused[2] < IDLE_RELEASE:    # cut-in time - its last request
+            # It was mid-task (its last request ended less than IDLE_RELEASE before the cut-in). Its MAX_HOLD clock
+            # keeps running; its idle clock skips the length of the cut-in, but isn't restarted: a finished session
+            # must still time out.
+            self.last_end = paused[2] + (now - self.since)
+            self.holder, self.since = paused[0], paused[1]
+        else:
+            self.holder = None          # one-shot client (oc ask): the next session needn't wait idle-release
 
     def release(self, sid=None, oneshot=False, priority=False):
         with self.cv:
             self.in_flight -= 1
-            now = self.last_end = time.time()
+            now = self.last_end = self.last_done = time.time()
             paused, self.paused = self.paused, None     # only the request that cut in may hand the gate back
+            if oneshot and priority and self.waiters.get(sid):
+                self.paused = paused        # another one-shot of the same app waits: the last one hands the gate back
             if oneshot and self.holder == sid and not self.waiters.get(sid):
-                if priority and paused and self.since - paused[2] < IDLE_RELEASE:   # cut-in time - its last request
-                    # Back to the session this priority one-shot interrupted (it was mid-task: its last request
-                    # ended less than IDLE_RELEASE before the cut-in). Its MAX_HOLD clock keeps running; its idle
-                    # clock restarts now, so the cut-in doesn't count as its idle time.
-                    self.holder, self.since = paused[0], paused[1]
-                else:
-                    self.holder = None          # one-shot client (oc ask): the next session needn't wait idle-release
+                self._hand_back(paused if priority else None, now)
             self.cv.notify_all()
 
     def status(self):
         with self.cv:
             return {"holder": self.holder, "in_flight": self.in_flight, "waiting": list(self.queue), "priority_waiting": sorted(self.prio),
-                    "idle_s": round(time.time() - self.last_end, 1) if self.last_end else None,
+                    "idle_s": round(time.time() - self.last_done, 1) if self.last_done else None,
                     "held_s": round(time.time() - self.since, 1) if self.holder else None,
                     "idle_release_s": IDLE_RELEASE, "max_hold_s": MAX_HOLD}
 
@@ -242,15 +257,29 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 time.sleep(1.0)     # client sent more bytes but is alive: don't spin on a readable socket
         raise TimeoutError("upstream did not answer in time")
 
+    def _watch_client(self, up, stop, gone):
+        """While an answer is being sent: if the client leaves, close the upstream so a blocked read returns."""
+        while not stop.wait(1.0):
+            if client_gone(self.connection):
+                gone.set()
+                try:
+                    up.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+                return
+
     def _forward(self, body):
         conn = http.client.HTTPConnection(UPSTREAM.hostname, UPSTREAM.port or 80, timeout=UPSTREAM_TIMEOUT)
         headers = {k: v for k, v in self.headers.items() if k.lower() not in HOP}
         if body is not None:
             headers["content-length"] = str(len(body))
+        stop, gone = threading.Event(), threading.Event()
+        self.connection.settimeout(CLIENT_TIMEOUT)      # a client that stops reading must not hold the gate forever
         try:
             try:
                 conn.request(self.command, self.path, body=body, headers=headers)
                 self._wait_upstream(conn)
+                up = conn.sock          # getresponse() drops it from conn when the upstream says connection: close
                 r = conn.getresponse()
             except ClientGone:
                 log(f"client went away before the answer started: {self.command} {self.path}")
@@ -271,6 +300,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if no_body:
                 return
             sent, done = 0, False
+            threading.Thread(target=self._watch_client, args=(up, stop, gone), daemon=True).start()
             while True:
                 chunk = r.read1(65536)
                 if not chunk:
@@ -279,6 +309,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.wfile.write(b"%x\r\n%s\r\n" % (len(chunk), chunk) if chunked else chunk)
                 self.wfile.flush()
                 sent += len(chunk)
+            if gone.is_set():
+                raise BrokenPipeError
+            if not chunked and sent != int(r.getheader("content-length")):
+                log(f"upstream closed early: {sent} of {r.getheader('content-length')} bytes ({self.path})")
+                self.close_connection = True    # or the client waits for the rest
             if chunked:
                 try:
                     self.wfile.write(b"0\r\n\r\n")
@@ -291,10 +326,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 f"upstream {'finished' if locals().get('done') else 'still sending'})")
             self.close_connection = True
         except (OSError, http.client.HTTPException) as e:
-            log(f"upstream error during a response: {e}")
+            log(f"client went away during a response ({self.path})" if gone.is_set()
+                else f"response broken off ({self.path}): {e!r}")
             self.close_connection = True
         finally:
+            stop.set()
             conn.close()
+            try:
+                self.connection.settimeout(None)
+            except OSError:
+                pass
 
     def _handle(self):
         if self.path.split("?")[0] == "/gate/status":

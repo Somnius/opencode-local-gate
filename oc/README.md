@@ -64,7 +64,7 @@ new one; the two are never on the GPU together (tested, see below).
 | `oc-guard` | `~/.local/lib/oc/oc-guard` | GPU temperature guard, run by `oc-guard.service` (enabled with `oc guard on`) |
 | `strata-serve` | `~/.local/lib/oc/strata-serve` | starts the Strata Control version marked active (follows `strata update`) |
 | `install.sh` | | copies the above, reloads and restarts the units |
-| `tests/test_gate.py` | | 31 gate tests against a fake backend (no GPU, about 1 minute) |
+| `tests/test_gate.py` | | gate tests against a fake backend (no GPU, about 1 minute) |
 | `tests/test_stack.sh` | | real-GPU tests of the whole chain (15 to 30 minutes) |
 | `tests/test_longwait.sh` | | a session waits 7 minutes behind another, then must still succeed (about 9 minutes) |
 
@@ -103,7 +103,7 @@ no, and `oc` continues with a warning.
 
 ## Tests
 
-Gate tests (`python3 -I oc/tests/test_gate.py`, fake backend): 31 of 31 pass.
+Gate tests (`python3 -I oc/tests/test_gate.py`, fake backend): all pass.
 They cover: whole-task priority, idle hand-over, the max-hold limit, three sessions in arrival order, streaming
 passing through in pieces, ungated `GET`, no session header, upstream down (502), a waiting client that disconnects,
 a client that disconnects before the first byte, and the one-shot release (`oc ask`): the gate is free at once after
@@ -111,7 +111,7 @@ a one-shot request, the next session does not wait the idle release, and a one-s
 holder; and priority requests (`x-oc-priority`): one runs between a busy session's requests, never two at once, the
 busy session resumes right after it, it overtakes a normal session that was already waiting, the session it interrupted gets the gate back (not the next one waiting), a session that had already finished does not get the gate back, and a priority holder that must yield cannot deadlock the queue.
 
-Real-GPU tests (`oc/tests/test_stack.sh`): see `RESULTS.md` (oc section) for each run and its numbers. They cover:
+Real-GPU tests (`oc/tests/test_stack.sh`) cover:
 nothing loaded before the first request; two cold requests at once start one engine; a second session waits for the
 first plus the idle release; a model switch never has two models on the GPU; unload returns RAM and VRAM to the
 baseline; two `oc` sessions share one engine and the last exit unloads; `kill -9` of an `oc` does not leave a stale
@@ -130,7 +130,7 @@ idle), so a plain `opencode` with the `local/...` default also works; the model 
 ## Known limits
 
 - A single tool run longer than 45 s between model turns lets a waiting session in; the first session then waits for
-  it. Raise `IDLE_RELEASE` in `oc-gate.service` if your tasks run long tools while others wait.
+  it. Raise `IDLE_RELEASE` if your tasks run long tools while others wait (see below).
 - `kill -9` of the last `oc` skips its exit step. The model then stops at the 300 s idle timeout instead.
 - opencode subagents (task tool) send their parent's session id, so they never wait behind their own parent
   (checked: a subagent task through `oc` ran with one session id and no hand-over in the gate log).
@@ -148,10 +148,30 @@ idle), so a plain `opencode` with the `local/...` default also works; the model 
 - Back-to-back sessions (scripts, evals) each wait the 45 s idle release after the previous one. Time models
   against llama-swap directly (port 6263) instead.
 
+## Changing the gate's settings
+
+`install.sh` overwrites `oc-gate.service`, so don't edit that file. Run `systemctl --user edit oc-gate` and put your
+values in the drop-in it opens; that one survives reinstalls:
+
+```
+[Service]
+Environment=IDLE_RELEASE=90
+Environment=MAX_HOLD=3600
+```
+
+A later `Environment=` for the same variable wins, so list only what you change. Then run
+`systemctl --user restart oc-gate` while no session is working.
+
 ## Bypass
 
-`scratch/tools/strata_start.sh` still starts Strata alone on port 8080, outside oc. Don't run both at once: `oc`
-will ask to stop it.
+To run Strata alone on port 8080, outside oc (stop it with `strata launch --stop`):
+
+```
+strata launch --model gsq-rco-q3_k_xxs --family qwen4-35b-a3b --context 64k --vision off \
+  --access local --port 8080 --no-api-key --no-tui
+```
+
+Don't run both at once: `oc` will ask to stop it.
 
 ## Bar widget (Omarchy)
 

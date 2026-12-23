@@ -91,17 +91,19 @@ def trial(backend, model, task, i, steps, keep, port):
         else:
             goal = f"Rename the sheet to {w} using the Sheet menu, then save with ctrl+s."
             ok = lambda sh, c: sh == [w]
-        p = apps.calc(backend, doc); time.sleep(9)
+        p = apps.calc(backend, doc); wait = 9
     else:
         goal, page, okr = web_task(task, port)
-        p = apps.chromium(backend, f"http://127.0.0.1:{port}/{page}.html"); time.sleep(6)
+        p = apps.chromium(backend, f"http://127.0.0.1:{port}/{page}.html"); wait = 6
     try:
+        time.sleep(wait)
         ans, n_steps = cu_agent.run(goal, backend, model, steps, log=lg)
     except Exception as e:
         ans, n_steps = f"error {e}", -1
-    time.sleep(2)
+    finally:
+        time.sleep(2); apps.stop(p)
     shots = next((l[6:] for l in log if l.startswith("shots ")), "")
-    apps.stop(p); time.sleep(1)
+    time.sleep(1)
     if task.startswith("calc"):
         try: sh, c = ods(doc); res = ok(sh, c); r = {"sheets": sh, "cells": c}
         except Exception as e: res, r = False, {"error": str(e)}
