@@ -20,6 +20,9 @@ opencode ──> oc-gate :6262 ──> llama-swap :6263 ──> Strata (Qwen4-35
 | `oc` | open opencode (default model `local/strata-qwen4`); any opencode arguments pass through |
 | `oc --native` | open `opencode-native` (the Rust client preview) instead |
 | `oc ask "prompt"`, `strata-ask "prompt"` | one prompt to the local model, answer on stdout; piped stdin is appended (`git diff \| strata-ask "review this"`). Options: `-m MODEL`, `-s SYSTEM`, `--max-tokens N`, `--json`. Exit code 1 on an error or empty answer |
+| `oc image "prompt"` | make a picture (1024x1024, about 13 s from cold) and print its path; `--edit FILE` changes an existing one. Options: `-o FILE.png`, `--size WxH`, `--seed N`, `--full` (35 steps), `--open`. Saved in `~/Pictures/oc`. Set up with `oc setup image`; `--edit` needs ImageMagick |
+| `oc video "prompt"` | make a clip with sound, 5 s and upright for phones (768x1344) unless told otherwise, and print its path. `--add NAME --ref FILE... "description"` saves a person, place or thing, `--cast NAME` uses it, `--list` shows them. Options: `--aspect phone\|wide\|square\|portrait\|3:4\|4:3\|cinema`, `--res full\|medium\|small`, `--draft` (small, 6 steps), `--full` (the full model, 20 steps), `--seconds 1-10`, `--sound "..."`, `--ref FILE`, `--size WxH`, `--seed N`, `--prompt-file FILE`, `-o FILE.mp4`, `--open`. Saved in `~/Videos/oc`, the cast in `~/Pictures/oc/cast`. Set up with `oc setup video` |
+| `oc setup [image\|video [--full]]` | get the engine (stable-diffusion.cpp, fixed commit) and the model files (fixed sha256) and add the model to the llama-swap config, after a backup. Alone: what is missing |
 | `oc status` | open sessions, gate state, loaded model, VRAM and RAM |
 | `oc unload` | unload the model now (asks if sessions are open) |
 | `oc stop` | unload and stop the background services (asks if sessions are open) |

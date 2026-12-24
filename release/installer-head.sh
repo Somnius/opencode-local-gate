@@ -174,6 +174,7 @@ echo
 echo "${BOLD}Done.${RST}"
 note "edit ~/.config/llama-swap/config.yaml so the model entries point at your files"
 note "add the provider from ~/.local/share/opencode-local-gate/examples/opencode.provider-example.json to your opencode config"
+note "pictures and clips are optional: oc setup image, oc setup video (guide: ~/.local/share/opencode-local-gate/docs/GUIDE.md)"
 note "then run: oc   (or oc --pick to choose a role, skills and MCP servers)"
 note "log: $LOG"
 exit 0

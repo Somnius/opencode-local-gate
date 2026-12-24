@@ -55,7 +55,7 @@ class Fake(http.server.BaseHTTPRequestHandler):
             EVENTS.append((time.time(), "end", sid, tag))
 
 
-def post(sid, tag, dur=0.5, stream=False, oneshot=False, priority=False):
+def post(sid, tag, dur=0.5, stream=False, oneshot=False, priority=False, path="/v1/chat/completions"):
     c = http.client.HTTPConnection("127.0.0.1", GATE_PORT, timeout=120)
     h = {"content-type": "application/json"}
     if sid:
@@ -64,7 +64,7 @@ def post(sid, tag, dur=0.5, stream=False, oneshot=False, priority=False):
         h["x-oc-oneshot"] = "1"
     if priority:
         h["x-oc-priority"] = "1"
-    c.request("POST", "/v1/chat/completions", json.dumps({"tag": tag, "dur": dur, "stream": stream}), h)
+    c.request("POST", path, json.dumps({"tag": tag, "dur": dur, "stream": stream}), h)
     r = c.getresponse(); body = r.read(); c.close()
     return r.status, body
 

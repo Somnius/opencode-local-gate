@@ -118,6 +118,20 @@ if __name__ == "__main__":
     check("E7 a one-shot that leaves the queue doesn't keep the gate", w < 2.5 and "gone" not in order(), f"{w:.1f}s {order()}")
     g.terminate(); g.wait()
 
+    # E8: a picture request (oc image) waits for the holding session like any other, then gives the gate back at once
+    g = start_gate(idle=2, maxhold=600); reset()
+    ta = turns("A", 3, 0.4, 0.4); time.sleep(0.2); tp = bg("I", "img", 0.2, oneshot=True, path="/v1/images/generations")
+    ta.join(); tp.join(); holder = status()["holder"]
+    check("E8 a picture request queues and frees the gate", order() == ["A0", "A1", "A2", "img"] and holder is None, (order(), holder))
+    g.terminate(); g.wait()
+
+    # E9: the same for a clip (oc video), which goes through /upstream/<model>/
+    g = start_gate(idle=2, maxhold=600); reset()
+    ta = turns("A", 3, 0.4, 0.4); time.sleep(0.2); tp = bg("V", "vid", 0.2, oneshot=True, path="/upstream/h3-video/v1/videos/generations")
+    ta.join(); tp.join(); holder = status()["holder"]
+    check("E9 a clip request queues and frees the gate", order() == ["A0", "A1", "A2", "vid"] and holder is None, (order(), holder))
+    g.terminate(); g.wait()
+
     bad = sum(not ok for _, ok in T.RESULTS)
     print(f"\n{len(T.RESULTS) - bad}/{len(T.RESULTS)} passed")
     sys.exit(1 if bad else 0)

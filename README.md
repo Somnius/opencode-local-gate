@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
+  <a href="docs/GUIDE.md">Easy guide</a> ·
   <a href="#commands">Commands</a> ·
   <a href="#models-i-run">Models</a> ·
   <a href="#numbers-from-my-machine">Numbers</a> ·
@@ -60,10 +61,12 @@ which is the whole reason this exists.
 
 ```
 # grab the installer from the releases page, then:
-bash opencode-local-gate-0.2.7.run --check   # look only: OS, GPU, RAM, what you already have
-bash opencode-local-gate-0.2.7.run           # menu, plan, asks before doing anything
+bash opencode-local-gate-0.2.8.run --check   # look only: OS, GPU, RAM, what you already have
+bash opencode-local-gate-0.2.8.run           # menu, plan, asks before doing anything
 oc                                           # first message loads the model (15-30 s), then full speed
 ```
+
+New to this? The [easy guide](docs/GUIDE.md) goes through everything step by step, with examples to copy.
 
 The details (config paths, Strata run configs, the opencode provider) are under [Install](#install).
 
@@ -77,6 +80,9 @@ The details (config paths, Strata run configs, the opencode provider) are under 
 | `oc --native` | Same, with the `opencode-native` client. |
 | `oc --profile lean` | A fixed, smaller setup with two extra agents (`desktop`, `ops`) you switch with Tab. |
 | `strata-ask "prompt"`, `oc ask` | One prompt from the shell, answer on stdout. `git diff \| strata-ask "review this"` works. `-m MODEL` picks another model. |
+| `oc image "prompt"` | Makes a picture, or changes one with `--edit FILE`. Optional: `oc setup image` gets what it needs. |
+| `oc video "prompt"` | Makes a short clip with sound, upright for phones; `--aspect wide` and others change the shape. `--cast NAME` keeps a saved person, place or thing the same from clip to clip. Optional: `oc setup video`. Read the [licence note](docs/GUIDE.md#1-set-up) first: the model isn't licensed in the EU, the UK, South Korea or the US. |
+| `oc setup` | Shows what pictures and clips still need. |
 | `oc status` | Sessions, gate state, loaded model, VRAM and RAM. |
 | `oc unload`, `oc stop` | Unload now, or also stop the services. Both ask if sessions are open. |
 | `oc log` | Follow the logs. |
@@ -120,6 +126,9 @@ Only one is loaded at a time; switching unloads the other.
 | `holo31` | Holo-3.1-9B + vision projector | llama.cpp | 32k | Small computer-use model, answers click points on a 0-1000 grid. 13/14. |
 | `holo4` | Holo4-35B-A3B Q4_K_M + vision projector | llama.cpp | 32k | Computer-use agent for multi-step jobs; 46/48 on real apps. 15 GB VRAM in use. |
 | `qwen3.8-27b`, `qwen4-unsloth` | Qwen3.8-27B, Qwen4-35B-A3B UD-Q3_K_XL | llama.cpp | 64k-96k | Older baselines, both 48/48. |
+
+Two more entries don't chat: `qwen-image` (Qwen-Image-2.1 Omni, for `oc image`) and `h3-video` (MiniMax-H3 Ref2VA, for
+`oc video`). Both run in [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) and wait in the same queue.
 
 Uncensored (abliterated) versions of most of these run just as well. My comparison of refusals, coding and speed is in [`docs/UNCENSORED-MODELS.md`](docs/UNCENSORED-MODELS.md).
 
@@ -263,9 +272,9 @@ Strata and/or llama.cpp with your model files.
 The easy way is the one-file installer from the [releases page](https://github.com/Somnius/opencode-local-gate/releases):
 
 ```
-bash opencode-local-gate-0.2.7.run            # checks the system, shows a menu, asks before doing anything
-bash opencode-local-gate-0.2.7.run --check    # only show what it found
-bash opencode-local-gate-0.2.7.run --extract DIR   # just unpack the files
+bash opencode-local-gate-0.2.8.run            # checks the system, shows a menu, asks before doing anything
+bash opencode-local-gate-0.2.8.run --check    # only show what it found
+bash opencode-local-gate-0.2.8.run --extract DIR   # just unpack the files
 ```
 
 It looks at the OS, GPU, RAM and which tools you already have, then offers only the steps you need: packages
@@ -301,12 +310,14 @@ Tests:
 
 ```
 python3 -I oc/tests/test_gate.py   # no GPU needed, all should pass
+python3 -I oc/tests/test_video.py   # oc video and oc setup with a stand-in for the model
 python3 -I oc/tests/test_gate_edge.py   # clients that leave, idle clocks, priority requests
 oc/tests/test_stack.sh             # 18 checks on the real GPU: cold start, sharing, swap, unload, speed
 ```
 
 ## Docs
 
+- [`docs/GUIDE.md`](docs/GUIDE.md): the easy guide to coding, questions, pictures and clips.
 - [`oc/README.md`](oc/README.md): how the gate, the queue and the unloading work, and what they don't do.
 - [`docs/OC-SKILLS-MCP.md`](docs/OC-SKILLS-MCP.md): attaching and detaching skills and MCP servers per session or
   per agent, with the measurements.

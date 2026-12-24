@@ -8,6 +8,9 @@
 #   oc --pick [args]           choose skills and MCP servers for the session; -c / -s ID restore the saved choice
 #   oc status                  sessions, gate, running model, VRAM, RAM
 #   oc ask "prompt"           one prompt to the local model, answer on stdout (also: strata-ask; stdin is appended)
+#   oc image "prompt"         make a picture with the local image model; --edit FILE changes one (oc image --help)
+#   oc video "prompt"         make a short clip with sound; --cast NAME keeps a person the same (oc video --help)
+#   oc setup [image|video]     get the engine and model files oc image and oc video need; alone: what is missing
 #   oc unload                  unload the running model now (keeps the services)
 #   oc stop                    unload and stop the services (llama-swap, oc-gate)
 #   oc gui                     small zenity window (oc-gui)
@@ -220,6 +223,7 @@ case "${1:-}" in
     if [ "$1" = unload ]; then unload_all && echo "unloaded"; exit; fi
     unload_all; systemctl --user stop oc-gate.service llama-swap.service; echo "stopped"; exit ;;
   gui) exec oc-gui ;;
+  setup) shift; exec "$HOME/.local/lib/oc/oc-setup.py" "$@" ;;
   tty) shift; exec "$HOME/.local/lib/oc/oc-tty" "$@" ;;
   monitor) shift
     # The Strata engine behind llama-swap gets a new port on every load, and strata monitor needs the
@@ -259,7 +263,7 @@ for m in r:
       *) say "usage: oc guard [on [HOT [RESUME]]|off|status]"; exit 2 ;;
     esac; exit ;;
   log) exec tail -n 40 -F "$STATE/oc.log" "$STATE/oc-gate.log" "$STATE/llama-swap.log" ;;
-  -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit ;;
+  -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit ;;
 esac
 
 client="$OPENCODE"
@@ -272,11 +276,17 @@ while [ $# -gt 0 ]; do   # oc's own leading flags, in any order; everything afte
     *) break ;;
   esac
 done
-if [ "${1:-}" = ask ]; then client="$HOME/.local/lib/oc/oc-ask.py"; shift; fi
+if [ "${1:-}" = ask ]; then client="$HOME/.local/lib/oc/oc-ask.py"; shift
+elif [ "${1:-}" = image ]; then client="$HOME/.local/lib/oc/oc-image.py"; shift
+  case "${1:-}" in ""|-h|--help) exec "$client" --help ;; esac   # help needs no services
+elif [ "${1:-}" = video ]; then client="$HOME/.local/lib/oc/oc-video.py"; shift
+  [ $# -gt 0 ] || exec "$client" --help
+  for x in "$@"; do case "$x" in -h|--help|--add|--add=*|--list) exec "$client" "$@" ;; esac; done   # neither does the cast
+fi
 # --profile NAME (or OC_PROFILE): an opencode config overlay from ~/.config/oc/profiles/NAME.json. opencode then runs
 # with a private server (--standalone), because the background service keeps the config it started with.
 pargs=()
-if [ -n "$profile" ] && [ "$client" != "$HOME/.local/lib/oc/oc-ask.py" ]; then
+if [ -n "$profile" ] && [[ "$client" != "$HOME"/.local/lib/oc/oc-@(ask|image|video).py ]]; then
   pf="$HOME/.config/oc/profiles/$profile.json"
   [ -f "$pf" ] || { say "no profile $pf (installed ones: $(ls "$HOME/.config/oc/profiles" 2>/dev/null | sed 's/\.json$//' | tr '\n' ' '))"; exit 2; }
   export OPENCODE_CONFIG="$pf"
@@ -299,7 +309,7 @@ if [ -n "$pick" ] && [ "$client" = "$OPENCODE" ]; then
   pick_file="$STATE/pick-$$.json"; trap 'rm -f "$pick_file"' EXIT
   if [ -z "$pick_id" ] || ! "$PICK" resume "$pick_id" "$pick_file"; then "$PICK" new "$pick_file" || exit 1; fi
   export OPENCODE_CONFIG="$pick_file"; pargs=(--standalone); pick_start=$(date +%s%3N)
-elif [ -n "$pick" ]; then say "--pick works only with the opencode client (not --native or ask)"; pick=""; fi
+elif [ -n "$pick" ]; then say "--pick works only with the opencode client (not --native, ask, image or video)"; pick=""; fi
 [ -n "$pick" ] && [ -n "$profile" ] && say "note: --pick replaces --profile for this session"
 
 services_up 9>&- || exit 1

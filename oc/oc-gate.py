@@ -3,7 +3,8 @@
 
 Listens on GATE_LISTEN (default 127.0.0.1:6262) and forwards everything to UPSTREAM (default http://127.0.0.1:6263,
 llama-swap). Inference requests (POST to a path ending in chat/completions, completions, completion, messages,
-responses, embeddings, infill or rerank, also under /upstream/<model>/...) are gated:
+responses, embeddings, infill, rerank, images/generations, images/edits or videos/generations, also under
+/upstream/<model>/...) are gated:
 
 - A request carries its opencode session in the `x-opencode-session` header (sent by opencode 2.6 on every request;
   checked by capturing real requests). Requests without it share one session, "no-session-header".
@@ -11,7 +12,7 @@ responses, embeddings, infill or rerank, also under /upstream/<model>/...) are g
   request of each session), until the holder has had no request in flight for IDLE_RELEASE seconds (default 45).
   The gap covers the holder's tool runs between model turns, so a second session's work starts after the first
   session's task, not in the middle of it.
-- A request with `x-oc-oneshot: 1` (oc ask) gives the gate up as soon as it finishes, instead of holding it for
+- A request with `x-oc-oneshot: 1` (oc ask, oc image, oc video) gives the gate up as soon as it finishes, instead of holding it for
   IDLE_RELEASE seconds.
 - A request with `x-oc-priority: 1` (an app with people waiting on it, e.g. a game's Storyteller) goes ahead of the
   queue and does not wait for IDLE_RELEASE: it gets the gate as soon as the holder has nothing in flight, so it
@@ -47,7 +48,7 @@ UPSTREAM_TIMEOUT = float(os.environ.get("UPSTREAM_TIMEOUT", "3600"))
 CLIENT_TIMEOUT = float(os.environ.get("CLIENT_TIMEOUT", "120"))   # reading a request body from a client, or one write to it
 MAX_BODY = int(os.environ.get("MAX_BODY", str(64 * 1024 * 1024)))
 GATED_SUFFIX = ("/chat/completions", "/completions", "/completion", "/messages", "/responses", "/embeddings",
-                "/infill", "/rerank")
+                "/infill", "/rerank", "/images/generations", "/images/edits", "/videos/generations")
 HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailers",
        "transfer-encoding", "upgrade", "host", "content-length"}
 
@@ -246,7 +247,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def _wait_upstream(self, conn):
         """Wait for the upstream's first bytes, dropping the request if our client goes away meanwhile."""
         up = conn.sock
-        deadline = time.time() + UPSTREAM_TIMEOUT
+        # a video clip sends nothing until it is done, and oc video itself waits up to 3 hours
+        deadline = time.time() + UPSTREAM_TIMEOUT * (3 if self.path.split("?")[0].endswith("/videos/generations") else 1)
         while time.time() < deadline:
             r, _, _ = select.select([up, self.connection], [], [], 1.0)
             if up in r:
