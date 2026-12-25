@@ -1,13 +1,16 @@
 <p align="center">
-  <img src="docs/img/logo.svg" width="112" alt="opencode-local-gate logo">
+  <img src="docs/img/logo.svg" width="112" alt="oc-local-opencode logo">
 </p>
 
-<h1 align="center">opencode-local-gate</h1>
+<h1 align="center">oc-local-opencode</h1>
 
 <p align="center">
   opencode on a local model that loads when you need it, unloads when you don't,<br>
   and lets several sessions share one GPU without stepping on each other.
 </p>
+
+<p align="center"><sub>Not a fork: this is the normal opencode with the <code>oc</code> command around it. It isn't affiliated with the opencode project.<br>
+Until December 2026 this repo was called <code>opencode-local-gate</code>; the old links still work.</sub></p>
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
@@ -61,8 +64,8 @@ which is the whole reason this exists.
 
 ```
 # grab the installer from the releases page, then:
-bash opencode-local-gate-0.2.9.run --check   # look only: OS, GPU, RAM, what you already have
-bash opencode-local-gate-0.2.9.run           # menu, plan, asks before doing anything
+bash oc-local-opencode-0.3.0.run --check   # look only: OS, GPU, RAM, what you already have
+bash oc-local-opencode-0.3.0.run           # menu, plan, asks before doing anything
 oc                                           # first message loads the model (15-30 s), then full speed
 ```
 
@@ -171,6 +174,9 @@ name now, but I haven't rerun the test.
 
 RAM in use while Strata is loaded: about 52 of 62 GB, the same in all three.
 
+A bigger window than 64k works too. Qwen4 found all six hidden facts in a 248k-token document, but my long
+sessions at 128k had two mistakes and the ones at 64k had none, so I stay on 64k for now ([the numbers](docs/STRATA-CONTEXT.md)).
+
 The raw logs stay on my machine; the numbers here are copied from them. To be clear about what this shows: the tasks are small. They show that the setup works for agent coding on one
 consumer GPU. They don't show that a 35B local model matches a hosted frontier model.
 
@@ -269,12 +275,12 @@ file for agents that read skills, and [`docs/COMPUTER-USE.md`](docs/COMPUTER-USE
 You need opencode 2.6+, [llama-swap](https://github.com/mostlygeek/llama-swap), Python 3, `gum` for `--pick`, and
 Strata and/or llama.cpp with your model files.
 
-The easy way is the one-file installer from the [releases page](https://github.com/Somnius/opencode-local-gate/releases):
+The easy way is the one-file installer from the [releases page](https://github.com/Somnius/oc-local-opencode/releases):
 
 ```
-bash opencode-local-gate-0.2.9.run            # checks the system, shows a menu, asks before doing anything
-bash opencode-local-gate-0.2.9.run --check    # only show what it found
-bash opencode-local-gate-0.2.9.run --extract DIR   # just unpack the files
+bash oc-local-opencode-0.3.0.run            # checks the system, shows a menu, asks before doing anything
+bash oc-local-opencode-0.3.0.run --check    # only show what it found
+bash oc-local-opencode-0.3.0.run --extract DIR   # just unpack the files
 ```
 
 It looks at the OS, GPU, RAM and which tools you already have, then offers only the steps you need: packages
@@ -285,8 +291,8 @@ Omarchy the bar widget. Nothing runs until you confirm the plan.
 Or from a clone:
 
 ```
-git clone https://github.com/Somnius/opencode-local-gate
-cd opencode-local-gate
+git clone https://github.com/Somnius/oc-local-opencode
+cd oc-local-opencode
 oc/install.sh
 ```
 
@@ -299,8 +305,8 @@ plus the Omarchy widget if you have Omarchy. No root. After that:
 2. For Strata models: launch each model once with `strata launch`. Strata saves its run config in
    `~/.local/state/strata/launch/`; copy it to `~/.config/llama-swap/strata-qwen4.json` (or
    `strata-nemochonk.json`), the names the config uses.
-3. Add the `local` provider from `examples/opencode.provider-example.json` (also copied to
-   `~/.local/share/opencode-local-gate/examples/`) to your `~/.config/opencode/opencode.json`. Without it, `oc`
+3. Add the `local` provider from `examples/opencode.provider-example.json` (the one-file installer
+   also copies it to `~/.local/share/oc-local-opencode/examples/`) to your `~/.config/opencode/opencode.json`. Without it, `oc`
    opens opencode on whatever model it used before.
 4. Run `oc`.
 
@@ -315,6 +321,13 @@ python3 -I oc/tests/test_gate_edge.py   # clients that leave, idle clocks, prior
 oc/tests/test_stack.sh             # 18 checks on the real GPU: cold start, sharing, swap, unload, speed
 ```
 
+### Coming from opencode-local-gate
+
+Run the new `.run` installer and restart any open `oc` session. The `oc` command, your settings and the services keep their
+names. The installer moves `~/.local/share/opencode-local-gate` (docs, examples, `cu/`) to `~/.local/share/oc-local-opencode`
+and leaves a link at the old path. `oc/install.sh` from a clone doesn't touch that folder.
+In an old clone, set the new address once: `git remote set-url origin https://github.com/Somnius/oc-local-opencode.git`.
+
 ## Docs
 
 - [`docs/GUIDE.md`](docs/GUIDE.md): the easy guide to coding, questions, pictures and clips.
@@ -326,6 +339,8 @@ oc/tests/test_stack.sh             # 18 checks on the real GPU: cold start, shar
 - [`docs/COMPUTER-USE.md`](docs/COMPUTER-USE.md): computer use with local models: the sandbox results, what didn't
   work, picture tests, and how NVIDIA's NOCA would fit.
 - [`cu/SKILL.md`](cu/SKILL.md): the computer-use sandbox, commands, models and results.
+- [`docs/STRATA-CONTEXT.md`](docs/STRATA-CONTEXT.md): bigger windows on the two Strata models, up to 256k: speed, RAM, and
+  why I stay on 64k for daily work.
 - [`docs/UNCENSORED-MODELS.md`](docs/UNCENSORED-MODELS.md): uncensored versions of each model against the original: refusals,
   coding eval and speed.
 - [`eval/`](eval/): the coding tasks and the runner.

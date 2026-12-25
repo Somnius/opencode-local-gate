@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# opencode-local-gate installer (self-extracting). Run: bash opencode-local-gate-VERSION.run [--help]
+# oc-local-opencode installer (self-extracting). Run: bash oc-local-opencode-VERSION.run [--help]
 # It checks the system, shows what it found and what it can do, and only does what you pick.
 set -uo pipefail
 OLG_VERSION="@VERSION@"   # not VERSION: /etc/os-release sets that
@@ -9,7 +9,7 @@ BOLD=$'\e[1m'; DIM=$'\e[2m'; RED=$'\e[31m'; GRN=$'\e[32m'; YEL=$'\e[33m'; RST=$'
 [ -t 1 ] || { BOLD=; DIM=; RED=; GRN=; YEL=; RST=; }
 
 usage() { cat <<EOF
-opencode-local-gate $OLG_VERSION installer
+oc-local-opencode $OLG_VERSION installer
 
   bash $0            interactive: check the system, pick what to install, confirm
   bash $0 --check    only show what was found, change nothing
@@ -46,7 +46,7 @@ if have nvidia-smi; then GPU="$(nvidia-smi --query-gpu=name --format=csv,noheade
 RAM_GB="$(awk '/MemTotal/ {printf "%d", $2/1048576}' /proc/meminfo)"
 
 echo
-echo "${BOLD}opencode-local-gate $OLG_VERSION${RST}"
+echo "${BOLD}oc-local-opencode $OLG_VERSION${RST}"
 echo
 echo "${BOLD}System${RST}"
 note "OS: $OS_NAME ($ARCH)$([ $IS_OMARCHY = 1 ] && [[ "$OS_NAME" != *Omarchy* ]] && echo ', Omarchy')"
@@ -54,6 +54,13 @@ note "GPU: $GPU${VRAM:+, $VRAM}"
 note "RAM: ${RAM_GB} GB"
 [ "$ARCH" = x86_64 ] || { no "only x86_64 is supported for now"; exit 1; }
 [ "$RAM_GB" -lt 48 ] && note "${YEL}Strata with Qwen4-35B-A3B uses about 52 GB of RAM; smaller models still work through llama.cpp${RST}"
+
+# up to 0.2.9 this project was called opencode-local-gate
+OLD="$HOME/.local/share/opencode-local-gate"; NEW="$HOME/.local/share/oc-local-opencode"; MOVE_OLD=0
+if [ -d "$OLD" ] && [ ! -L "$OLD" ]; then
+  if [ -e "$NEW" ]; then note "both $OLD (old name) and $NEW exist; the old one is not used any more, delete it when you like"
+  else MOVE_OLD=1; note "found $OLD from before the rename; an install moves it to $NEW"; fi
+fi
 
 echo
 echo "${BOLD}Tools${RST}"
@@ -116,6 +123,7 @@ fi
 [ ${#CHOSEN[@]} -eq 0 ] && { echo "nothing chosen, nothing changed"; exit 0; }
 
 echo; echo "${BOLD}Plan${RST}"; for s in "${CHOSEN[@]}"; do note "${DESC[$s]}"; done
+[ $MOVE_OLD = 1 ] && note "Move $OLD to $NEW (new project name; a link stays at the old path)"
 if [ "${1:-}" != --yes ]; then
   if have gum; then gum confirm "Go ahead?" || { echo "cancelled, nothing changed"; exit 1; }
   else read -r -p "Go ahead? [y/N] " a; case "$a" in [Yy]*) ;; *) echo "cancelled, nothing changed"; exit 1 ;; esac; fi
@@ -124,8 +132,15 @@ fi
 # ---- 3. do it ---------------------------------------------------------------------------------------------
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 payload | tar -xz -C "$WORK" || { no "could not unpack the payload"; exit 1; }
-SRC="$WORK/opencode-local-gate"
+SRC="$WORK/oc-local-opencode"
 fail() { no "$*"; echo "log: $LOG"; exit 1; }
+
+# the old project folder: bring it along (a link stays at the old path) and point the computer-use skill at the new one
+if [ $MOVE_OLD = 1 ]; then
+  if mv "$OLD" "$NEW" && ln -s "$NEW" "$OLD"; then say "  moved $OLD to $NEW"; else note "could not move $OLD; it stays where it is"; fi
+fi
+k="$HOME/.config/opencode/skills/local-computer-use/SKILL.md"
+if [ -f "$k" ] && [ -d "$NEW/cu" ]; then sed -i 's|/share/opencode-local-gate/|/share/oc-local-opencode/|g' "$k"; fi
 
 for s in "${CHOSEN[@]}"; do
   echo; say "${BOLD}== ${DESC[$s]}${RST}"
@@ -152,9 +167,9 @@ for s in "${CHOSEN[@]}"; do
               && sed -i -E 's/127\.0\.0\.1:8090/127.0.0.1:6262/g; s/127\.0\.0\.1:8091/127.0.0.1:6263/g' "$f" \
               && ok "moved $f to the new ports (backup: $f.bak-ports)"
           done
-          D="$HOME/.local/share/opencode-local-gate"; mkdir -p "$D" && rm -rf "$D/examples" "$D/docs" "$D/README.md" && cp -r "$SRC/examples" "$SRC/docs" "$SRC/README.md" "$D/" \
+          D="$HOME/.local/share/oc-local-opencode"; mkdir -p "$D" && rm -rf "$D/examples" "$D/docs" "$D/README.md" && cp -r "$SRC/examples" "$SRC/docs" "$SRC/README.md" "$D/" \
             && ok "examples and docs in $D" ;;
-    cu) D="$HOME/.local/share/opencode-local-gate"; mkdir -p "$D" && rm -rf "$D/cu" && cp -r "$SRC/cu" "$D/" || fail "cu copy failed"
+    cu) D="$HOME/.local/share/oc-local-opencode"; mkdir -p "$D" && rm -rf "$D/cu" && cp -r "$SRC/cu" "$D/" || fail "cu copy failed"
         miss=(); for c in xdotool sway grim wtype import gcc wayland-scanner pkg-config curl gpg; do command -v "$c" >/dev/null || miss+=("$c"); done
         [ ${#miss[@]} -gt 0 ] && note "cu needs these too: ${miss[*]} (on Arch: xdotool sway grim wtype imagemagick gcc wayland)"
         opt=(); for c in chromium soffice dbus-run-session; do command -v "$c" >/dev/null || opt+=("$c"); done
@@ -174,8 +189,8 @@ done
 echo
 echo "${BOLD}Done.${RST}"
 note "edit ~/.config/llama-swap/config.yaml so the model entries point at your files"
-note "add the provider from ~/.local/share/opencode-local-gate/examples/opencode.provider-example.json to your opencode config"
-note "pictures and clips are optional: oc setup image, oc setup video (guide: ~/.local/share/opencode-local-gate/docs/GUIDE.md)"
+note "add the provider from ~/.local/share/oc-local-opencode/examples/opencode.provider-example.json to your opencode config"
+note "pictures and clips are optional: oc setup image, oc setup video (guide: ~/.local/share/oc-local-opencode/docs/GUIDE.md)"
 note "then run: oc   (or oc --pick to choose a role, skills and MCP servers)"
 note "log: $LOG"
 exit 0
