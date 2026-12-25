@@ -12,7 +12,7 @@ wait_quiet() {  # wait up to 10 min for CPU idle >= 60% (other sessions' builds 
 ok()   { echo "PASS $*" | tee -a "$OUT/results.txt"; PASS=$((PASS+1)); }
 bad()  { echo "FAIL $*" | tee -a "$OUT/results.txt"; FAIL=$((FAIL+1)); }
 chk()  { if eval "$2"; then ok "$1 ${3:-}"; else bad "$1 ${3:-}"; fi; }
-nstrata() { pgrep -x 'strata-host|strata' | wc -l; }
+nstrata() { ps -eo args= | grep -cE '^[^ ]*/components/shapes/[^ ]*/engine/'; }  # by folder: a file manager is also called strata
 nllama()  { pgrep -x llama-server | wc -l; }
 vram()  { nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits | head -1; }
 ramused() { free -g | awk '/Mem:/{print $3}'; }

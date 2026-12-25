@@ -68,7 +68,8 @@ chk "opencode" opencode opencode
 if have systemctl && systemctl --user show-environment >/dev/null 2>&1; then ok "systemd user session"; else no "systemd user session (required)"; fi
 HAVE_SWAP=0; [ -x "$HOME/.local/bin/llama-swap" ] && HAVE_SWAP=1   # the path the systemd unit runs, not just any on PATH
 [ $HAVE_SWAP = 1 ] && ok "llama-swap" || no "llama-swap (missing)"
-HAVE_STRATA=0; { have strata || [ -x "$HOME/.local/bin/strata" ]; } && HAVE_STRATA=1
+HAVE_STRATA=0   # a file manager is also called strata: the engine's command is a script, the file manager a binary
+while read -r p; do [ "$(head -c 2 "$p" 2>/dev/null | tr -d '\0')" = '#!' ] && HAVE_STRATA=1; done < <(type -aP strata; echo "$HOME/.local/bin/strata")
 [ $HAVE_STRATA = 1 ] && ok "Strata" || note "Strata not installed (optional: the fast engine; llama.cpp works too)"
 have llama-server && ok "llama-server (llama.cpp)" || note "llama-server not on PATH (optional)"
 [ -f "$HOME/.local/bin/oc" ] && note "oc is already installed: this will update it (your role prompts are kept)"

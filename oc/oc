@@ -109,12 +109,28 @@ reap() {
   flock -u 8
 }
 
+# A file manager is also called strata (github.com/lgse/strata), so the name alone proves nothing.
+strata_cli() {  # path of the Strata engine's command: a launcher script, while the file manager is a binary
+  local p
+  while read -r p; do
+    [ "$(head -c 2 "$p" 2>/dev/null | tr -d '\0')" = '#!' ] && { echo "$p"; return 0; }
+  done < <(type -aP strata; echo "$HOME/.local/bin/strata")
+  return 1
+}
+strata_engines() {  # pids of Strata engines, told by the folder their program runs from
+  local pid
+  for pid in $(pgrep '^strata'); do
+    case "$(readlink "/proc/$pid/exe" 2>/dev/null)" in */components/shapes/*/engine/*) echo "$pid" ;; esac
+  done
+  pgrep -x strata-host   # the engine's name in older versions
+}
+
 # Other things that hold the GPU. Only one model fits, so ask before stopping any of them.
 check_conflicts() {
-  local blocked=0
-  if command -v strata >/dev/null && strata launch --status 2>/dev/null | grep -q 'ready at'; then
+  local blocked=0 cli
+  if cli=$(strata_cli) && "$cli" launch --status 2>/dev/null | grep -q 'ready at'; then
     if ask "A Strata server started by 'strata launch' is running and holds the GPU. Stop it?"; then
-      strata launch --stop >/dev/null 2>&1 && say "stopped the standalone Strata server" && log "stopped standalone strata"
+      "$cli" launch --stop >/dev/null 2>&1 && say "stopped the standalone Strata server" && log "stopped standalone strata"
     else blocked=1; fi
   fi
   if command -v lms >/dev/null; then
@@ -126,20 +142,20 @@ check_conflicts() {
     fi
   fi
   # llama-server / strata processes that llama-swap did not start
-  local swap_pid pid ppid comm others=""
+  local swap_pid pid ppid engines others=""
   swap_pid=$(systemctl --user show -p MainPID --value llama-swap.service 2>/dev/null)
-  for pid in $(pgrep -x llama-server; pgrep -x 'strata-host|strata'); do
+  engines=" $(strata_engines | sort -u | tr '\n' ' ')"
+  for pid in $(pgrep -x llama-server) $engines; do
     ppid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')
     [ -n "$ppid" ] || continue                 # gone since pgrep
     # engine of a Strata server that just stopped: reparented to init or to the systemd --user subreaper
-    if [ "$(ps -o comm= -p "$pid")" = strata-host ] && { [ "$ppid" = 1 ] || [ "$(ps -o comm= -p "$ppid")" = systemd ]; }; then
+    if [[ "$engines" == *" $pid "* ]] && { [ "$ppid" = 1 ] || [ "$(ps -o comm= -p "$ppid")" = systemd ]; }; then
       sleep 3; kill -0 "$pid" 2>/dev/null || continue
     fi
-    comm=$(ps -o comm= -p "$ppid" 2>/dev/null)
     # Strata's engine runs under its server.py; that server's parent is llama-swap when it is ours
     [ "$ppid" = "$swap_pid" ] && continue
     [ "$(ps -o ppid= -p "$ppid" 2>/dev/null | tr -d ' ')" = "$swap_pid" ] && continue
-    [ "$comm" = "strata" ] && continue
+    [[ "$engines" == *" $ppid "* ]] && continue      # a helper of an engine that is already checked
     others="$others $pid"
   done
   # Strata servers started by hand (python .../serve/server.py) that are not llama-swap's
@@ -228,7 +244,7 @@ case "${1:-}" in
   monitor) shift
     # The Strata engine behind llama-swap gets a new port on every load, and strata monitor needs the
     # server root (no /upstream/... path), so look the port up from llama-swap's /running.
-    command -v strata >/dev/null || { say "strata is not installed"; exit 1; }
+    cli=$(strata_cli) || { say "strata is not installed"; exit 1; }
     waited=0
     while :; do
       url=$(curl -s -m 3 "$SWAP/running" | python3 -c 'import sys,json
@@ -236,7 +252,7 @@ try: r=json.load(sys.stdin)["running"]
 except Exception: r=[]
 for m in r:
     if m.get("model","").startswith("strata-") and m.get("state")=="ready": print(m["proxy"]); break' 2>/dev/null)
-      [ -n "$url" ] && exec strata monitor --url "$url" "$@"
+      [ -n "$url" ] && exec "$cli" monitor --url "$url" "$@"
       [ $waited = 0 ] && say "no Strata model is loaded; waiting for one (Ctrl+C to stop)"
       waited=1; sleep 2
     done ;;
