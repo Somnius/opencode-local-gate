@@ -8,13 +8,13 @@ chk() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; FAIL=1; fi; }
 eval "$(sed -n '/^strata_cli()/,/^}/p; /^strata_engines()/,/^}/p; /^check_conflicts()/,/^}/p' "$here/oc")"
 say() { echo "say: $*" >> "$T/said"; }; log() { :; }; ask() { echo "$1" >> "$T/asked"; return 1; }
 
-E="$T/components/shapes"; mkdir -p "$T/fm" "$T/cli" "$T/home/.local/bin" "$E/q4_lite/engine/1" "$E/nemochonk/engine/1"
+E="$T/components/shapes"; mkdir -p "$T/fm" "$T/cli" "$T/user/.local/bin" "$E/q4_lite/engine/1" "$E/nemochonk/engine/1"
 S=$(command -v sleep)
 cp "$S" "$T/fm/strata"; cp "$S" "$E/q4_lite/engine/1/strata"; cp "$S" "$E/nemochonk/engine/1/strata-nemochonk"
 printf '#!/bin/sh\necho stopped\n' > "$T/cli/strata"; chmod +x "$T/cli/strata"
 "$T/fm/strata" 60 & FM=$!; "$E/q4_lite/engine/1/strata" 60 & EN=$!; "$E/nemochonk/engine/1/strata-nemochonk" 60 & EV=$!
 sleep 0.5
-HOME="$T/home"; P=$PATH
+HOME="$T/user"; P=$PATH
 
 chk "C1 the file manager is running under the name strata" '[ "$(cat /proc/$FM/comm)" = strata ]'
 found=" $(strata_engines | tr "\n" " ")"
