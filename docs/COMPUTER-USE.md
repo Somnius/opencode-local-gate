@@ -117,6 +117,20 @@ each with random words and targets, at most 20 steps, judged by the end state.
 | Size / VRAM | 8.3 GB of model files, all layers on the GPU | 22 GB of model files; 15.0 GB VRAM in use during a run (nvidia-smi), part of the experts on the CPU |
 | Cold swap from Strata Qwen4 | ~8 s | ~13 s |
 
+Every task, 3 runs each:
+
+| Task (3 runs each) | Holo-3.1 X11 | Holo-3.1 Wayland | Holo4 X11 | Holo4 Wayland |
+|---|---|---|---|---|
+| Long page: scroll, fill the form, pick from a drop-down | 0/3 | 1/3 | 3/3 | 3/3 |
+| Shipping form: 30-item drop-down, radio buttons | 3/3 | 3/3 | 3/3 | 3/3 |
+| Cookie banner first, then a sign-up form | 1/3 | 1/3 | 3/3 | 2/3 |
+| Delete one row in a 25-row list, save | 1/3 | 1/3 | 3/3 | 3/3 |
+| Menu bar with nested submenus | 3/3 | 3/3 | 3/3 | 3/3 |
+| Expand a collapsed section, change two settings | 3/3 | 3/3 | 3/3 | 3/3 |
+| Calc: text, number, a formula, save | 1/3 | 2/3 | 3/3 | 2/3 |
+| Calc: rename the sheet through the menu, save | 3/3 | 3/3 | 3/3 | 3/3 |
+| **Total** | **15/24** | **17/24** | **24/24** | **22/24** |
+
 Where Holo-3.1 fails (from the step logs): it types without clicking the field first (cookie banner task), keeps
 clicking around the native drop-down near the bottom of the page until it runs out of steps (long-page task),
 answers "deleted" without pressing Save or after deleting an extra row (table task), and keeps clicking cells in

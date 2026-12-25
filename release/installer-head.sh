@@ -159,7 +159,7 @@ for s in "${CHOSEN[@]}"; do
       curl -fsSL -o "$WORK/strata-install.sh" https://github.com/Niko1221/Strata/releases/latest/download/install.sh || fail "download failed"
       note "running Strata's installer (it verifies its own signature)"
       sh "$WORK/strata-install.sh" || fail "Strata installer failed"
-      note "then download a model once, e.g.: strata launch --model GSQ-RCO-Q3_K_XXS (see oc/README.md)" ;;
+      note "then get the default model: step 2 of the README" ;;
     core) OC_NO_WIDGET=1 bash "$SRC/oc/install.sh" || fail "oc install failed"
           # 0.2.1 moved the gate 8090 -> 6262 and llama-swap 8091 -> 6263: fix opencode configs from older installs
           for f in "$HOME/.config/opencode/opencode.json" "$HOME/.config/opencode/opencode.jsonc"; do

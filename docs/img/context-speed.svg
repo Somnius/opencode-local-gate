@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="272" viewBox="0 0 800 272" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<text x="16" y="28" font-size="17" font-weight="600" fill="#8b949e">Qwen4 on Strata: writing speed after reading a long document</text>
+<line x1="300.0" y1="48" x2="300.0" y2="226" stroke="#8b949e" stroke-opacity="0.25"/>
+<text x="300.0" y="244" font-size="11" fill="#8b949e" text-anchor="middle">0</text>
+<line x1="402.5" y1="48" x2="402.5" y2="226" stroke="#8b949e" stroke-opacity="0.25"/>
+<text x="402.5" y="244" font-size="11" fill="#8b949e" text-anchor="middle">75</text>
+<line x1="505.0" y1="48" x2="505.0" y2="226" stroke="#8b949e" stroke-opacity="0.25"/>
+<text x="505.0" y="244" font-size="11" fill="#8b949e" text-anchor="middle">150</text>
+<line x1="607.5" y1="48" x2="607.5" y2="226" stroke="#8b949e" stroke-opacity="0.25"/>
+<text x="607.5" y="244" font-size="11" fill="#8b949e" text-anchor="middle">225</text>
+<line x1="710.0" y1="48" x2="710.0" y2="226" stroke="#8b949e" stroke-opacity="0.25"/>
+<text x="710.0" y="244" font-size="11" fill="#8b949e" text-anchor="middle">300</text>
+<text x="290" y="77" font-size="13" fill="#8b949e" text-anchor="end">23k tokens (64k window)</text>
+<rect x="300" y="62" width="304.8" height="22" rx="3" fill="#e07a2f"/>
+<text x="612.8" y="77" font-size="12" fill="#8b949e">223 tok/s</text>
+<text x="290" y="111" font-size="13" fill="#8b949e" text-anchor="end">54k tokens (64k window)</text>
+<rect x="300" y="96" width="287.0" height="22" rx="3" fill="#e07a2f"/>
+<text x="595.0" y="111" font-size="12" fill="#8b949e">210 tok/s</text>
+<text x="290" y="145" font-size="13" fill="#8b949e" text-anchor="end">88k tokens (128k window)</text>
+<rect x="300" y="130" width="278.8" height="22" rx="3" fill="#7c8aa0"/>
+<text x="586.8" y="145" font-size="12" fill="#8b949e">204 tok/s</text>
+<text x="290" y="179" font-size="13" fill="#8b949e" text-anchor="end">121k tokens (128k window)</text>
+<rect x="300" y="164" width="277.4" height="22" rx="3" fill="#7c8aa0"/>
+<text x="585.4" y="179" font-size="12" fill="#8b949e">203 tok/s</text>
+<text x="290" y="213" font-size="13" fill="#8b949e" text-anchor="end">248k tokens (256k window)</text>
+<rect x="300" y="198" width="213.2" height="22" rx="3" fill="#7c8aa0"/>
+<text x="521.2" y="213" font-size="12" fill="#8b949e">156 tok/s</text>
+<text x="16" y="262" font-size="11" fill="#8b949e">Orange: the 64k window I use. One run per size, thinking off. It found all six hidden facts at every size. Reading took 4 s at 23k and 44 s at 248k.</text></svg>

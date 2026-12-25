@@ -5,348 +5,434 @@
 <h1 align="center">oc-local-opencode</h1>
 
 <p align="center">
-  opencode on a local model that loads when you need it, unloads when you don't,<br>
-  and lets several sessions share one GPU without stepping on each other.
+  Run <a href="https://opencode.ai">opencode</a> on a model that lives on your own PC.<br>
+  One command, <code>oc</code>, loads the model when you need it and unloads it when you don't.
 </p>
 
-<p align="center"><sub>Not a fork: this is the normal opencode with the <code>oc</code> command around it. It isn't affiliated with the opencode project.<br>
-Until December 2026 this repo was called <code>opencode-local-gate</code>; the old links still work.</sub></p>
-
 <p align="center">
-  <a href="#quick-start">Quick start</a> ·
-  <a href="docs/GUIDE.md">Easy guide</a> ·
-  <a href="#commands">Commands</a> ·
-  <a href="#models-i-run">Models</a> ·
-  <a href="#numbers-from-my-machine">Numbers</a> ·
-  <a href="#oc-tty-no-desktop-at-all">oc tty</a> ·
-  <a href="#computer-use-with-a-local-model">Computer use</a> ·
   <a href="#install">Install</a> ·
+  <a href="#your-first-session">First session</a> ·
+  <a href="#examples">Examples</a> ·
+  <a href="#which-model">Which model</a> ·
+  <a href="#commands">Commands</a> ·
+  <a href="#numbers-from-my-pc">Numbers</a> ·
+  <a href="#when-something-goes-wrong">Problems</a> ·
   <a href="#docs">Docs</a>
 </p>
 
+<p align="center"><sub>Not a fork: it runs the normal opencode and adds the <code>oc</code> command around it. It isn't affiliated with the opencode project.<br>
+Until December 2026 this repo was called <code>opencode-local-gate</code>. <a href="#updating-from-opencode-local-gate">Updating from it</a> is one installer run.</sub></p>
+
 ---
 
-I wanted opencode on a local model without the model sitting in my RAM all day, and without two sessions fighting
-over one GPU. So I wrapped it. The `oc` command starts the model on the first request, unloads it shortly after the
-last session closes, and puts every opencode window behind one gate so only one task runs on the GPU at a time.
+## What it does
 
-My box: one RTX 4080 SUPER (16 GB), Ryzen 9 5950X, 64 GB RAM, Arch with Omarchy. Only one model fits at a time,
-which is the whole reason this exists.
+A good local coding model can fill a 16 GB graphics card and a lot of your RAM. That's fine while you work, and a waste the
+rest of the day. It also means two opencode windows end up fighting over the same card. `oc` takes care of both:
 
-## How it fits together
+- **Loads on demand.** Nothing is loaded until your first message.
+- **Cleans up after itself.** When you close the last window, the model goes and your RAM and VRAM are free again.
+- **Takes turns.** Open as many windows as you like. One task runs at a time and the rest wait in line.
+- **Switches models.** Pick another one inside opencode. The old one is stopped before the new one starts.
+- **Does more than code.** Quick questions from the shell, pictures, short clips and computer use go through the same line.
 
-<p align="center"><img src="docs/img/architecture.svg" alt="opencode and strata-ask go through oc-gate on 6262, then llama-swap on 6263, which runs one engine at a time: Strata or llama.cpp"></p>
-
-- **oc-gate** (`oc/oc-gate.py`, port **6262**, "OC" on a phone keypad) is a small proxy. opencode sends a session
-  id with every request, so the gate can hold a second session until the first session's whole task is done, not
-  just its current request.
-- **llama-swap** (port **6263**) starts the model a request asks for and stops the others, so there is never more
-  than one engine on the GPU.
-- **oc** (`oc/oc`) is the command you type. It brings the services up, opens opencode, and when the last `oc`
-  closes it tells llama-swap to unload.
-
-## What it looks like
+The model runs on your PC. Your code goes to a hosted model only if you pick one in opencode yourself.
 
 <table>
 <tr>
 <td width="50%" valign="top"><img src="docs/img/oc-status.png" alt="oc status with the Strata model loaded"><br>
-<sub><code>oc status</code> with the model loaded: sessions, the gate, the model, VRAM and RAM.</sub></td>
+<sub><code>oc status</code>: open sessions, the line, the loaded model, VRAM and RAM.</sub></td>
 <td width="50%" valign="top"><img src="docs/img/oc-pick.png" alt="oc --pick role menu"><br>
-<sub><code>oc --pick</code>: pick a role, then the skills and MCP servers for this session.</sub></td>
-</tr>
-<tr>
-<td colspan="2" align="center"><img src="docs/img/widget-bar.png" width="300" alt="Omarchy bar widget showing strata-qwen4"><br>
-<sub>The Omarchy bar widget shows the loaded model. Click it for a card with the same actions as <code>oc</code>.</sub></td>
+<sub><code>oc --pick</code>: choose a role, then the skills and MCP servers for this session.</sub></td>
 </tr>
 </table>
 
-## Quick start
+## How it works
 
-```
-# grab the installer from the releases page, then:
-bash oc-local-opencode-0.3.0.run --check   # look only: OS, GPU, RAM, what you already have
-bash oc-local-opencode-0.3.0.run           # menu, plan, asks before doing anything
-oc                                           # first message loads the model (15-30 s), then full speed
-```
+<p align="center"><img src="docs/img/architecture.svg" alt="opencode and strata-ask go through oc-gate on 6262, then llama-swap on 6263, which runs one engine at a time: Strata or llama.cpp"></p>
 
-New to this? The [easy guide](docs/GUIDE.md) goes through everything step by step, with examples to copy.
-
-The details (config paths, Strata run configs, the opencode provider) are under [Install](#install).
-
-## Commands
-
-| Command | What it does |
-|---|---|
-| `oc` | Opens opencode on the local model (once the provider from `examples/` is in your opencode config). First message loads it (15-30 s), then full speed. |
-| `oc --pick` | Asks for a role, then which skills and MCP servers this session gets. Saved per session. |
-| `oc --pick -c`, `oc --pick -s ID` | Continues the last (or a given) session with its saved role, skills and MCP servers, without asking. A session with nothing saved gets the questions once. |
-| `oc --native` | Same, with the `opencode-native` client. |
-| `oc --profile lean` | A fixed, smaller setup with two extra agents (`desktop`, `ops`) you switch with Tab. |
-| `strata-ask "prompt"`, `oc ask` | One prompt from the shell, answer on stdout. `git diff \| strata-ask "review this"` works. `-m MODEL` picks another model. |
-| `oc image "prompt"` | Makes a picture, or changes one with `--edit FILE`. Optional: `oc setup image` gets what it needs. |
-| `oc video "prompt"` | Makes a short clip with sound, upright for phones; `--aspect wide` and others change the shape. `--cast NAME` keeps a saved person, place or thing the same from clip to clip. Optional: `oc setup video`. Read the [licence note](docs/GUIDE.md#1-set-up) first: the model isn't licensed in the EU, the UK, South Korea or the US. |
-| `oc setup` | Shows what pictures and clips still need. |
-| `oc status` | Sessions, gate state, loaded model, VRAM and RAM. |
-| `oc unload`, `oc stop` | Unload now, or also stop the services. Both ask if sessions are open. |
-| `oc log` | Follow the logs. |
-| `oc monitor` | Strata's own live monitor (answer speed, slots, GPU, recent requests) for whichever Strata model is loaded. Waits if none is. |
-| `oc guard on [HOT [RESUME]]`, `oc guard off` | Keeps the GPU cool: pauses the model for a second or two whenever the card reaches HOT °C, until it's back at RESUME °C. Off by default; `oc guard` shows the state. `oc guard on 71 60` keeps my 4080 near 75 °C. |
-| `oc gui` | A small zenity window with the same actions, for desktops without the widget. |
-| `oc tty` | Logs out of the desktop and runs oc on a text console. See [below](#oc-tty-no-desktop-at-all). Omarchy only for now. |
-
-### Roles
-
-`oc --pick` starts with a role. A role is a short master prompt that replaces opencode's base prompt for the build
-agent (the default one; the plan agent keeps its own). opencode still adds your skills, AGENTS.md and the
-environment block on top.
-
-| Role | For | Skills ticked by default |
+| Part | Address | Its job |
 |---|---|---|
-| `coder` | changes in a repo, runs the tests after editing | code-smells, risk-kiss-plan, plan, functional-design, opencode |
-| `reviewer` | reads a diff and reports real bugs, changes nothing | code-smells |
-| `writer` | drafts and edits text in your voice, never invents facts | none |
-| `translator` | keeps formatting, code and placeholders, consistent terms | none |
-| `researcher` | searches first, cites every claim, says what's unverified | none |
-| `opencode-default` | opencode's own prompt | code-smells, risk-kiss-plan, plan, opencode |
+| **oc** | the command you type | Starts the services, opens opencode, and unloads the model after the last window closes. |
+| **oc-gate** | `127.0.0.1:6262` ("OC" on a phone keypad) | The line (queue). It lets one session work until its whole task is done, then the next. |
+| **[llama-swap](https://github.com/mostlygeek/llama-swap)** | `127.0.0.1:6263` | Starts the model a request asks for and stops the one before it. |
+| **[Strata](https://github.com/Niko1221/Strata)** or **[llama.cpp](https://github.com/ggml-org/llama.cpp)** | a port chosen on each load | The engine that runs the model. |
 
-The prompts are plain Markdown in `~/.config/oc/prompts/` (the installer copies them from `oc/profiles/prompts/`).
-Edit them there, or drop a new `name.md` in that folder and it shows up as a new role. Reinstalling never
-overwrites the ones you edited.
+This is what happens when two windows want the card at the same time:
 
-## Models I run
+<p align="center"><img src="docs/img/timeline.svg" alt="Timeline: window 1 sends the first message, the model loads, task 1 runs while window 2 waits, task 2 runs after 45 seconds of quiet, and the model unloads within about 50 seconds of both windows closing"></p>
 
-These are the entries in the shipped `oc/llama-swap.yaml`. Pick one with `/models` in opencode or `strata-ask -m ID`.
-Only one is loaded at a time; switching unloads the other.
+The 45 seconds are there because a coding agent stops to run tests or edit files between messages. Without that gap, the
+second window would cut in halfway through the first one's task. You can [change it](oc/README.md#changing-the-gates-settings).
 
-| ID | Model | Engine | Context | Notes |
-|---|---|---|---|---|
-| `strata-qwen4` | Qwen4-35B-A3B GSQ-RCO-Q3_K_XXS | Strata | 64k | **The default.** ~220 tok/s, 48/48. |
-| `strata-qwen4-vision` | same, plus its picture reader (on the CPU) | Strata | 64k | Reads images: 14/14 on my image tests. |
-| `strata-nemochonk` | Mistral 5 Nano (NemoChonk-Nano-95B-A7B) Compact | Strata | 64k | Stronger on paper, ~70 tok/s, 48/48. |
-| `strata-nemochonk-vision` | same, plus its picture reader | Strata | 64k | Works since Strata 0.2.36 (14/14 on my image test with the stock engine; slow, ~80-120 s per screenshot on the CPU picture reader). 0.2.35 failed every image ([#10328](https://github.com/Niko1221/Strata/issues/10328)). |
-| `muse15` | Muse Glimmer 1.5 30B UD-IQ3_XXS + DFlash-2 drafter | llama.cpp | 32k | 100-142 tok/s with the drafter, 47/48. The drafter only fits with 32k and an 8-bit KV cache, and only while desktop apps leave enough VRAM free; without it, ~46 tok/s. |
-| `cascade3` | Nemotron-Labs Cascade-3 30B-A3B | llama.cpp | 64k | ~76 tok/s, 43/48. |
-| `holo31` | Holo-3.1-9B + vision projector | llama.cpp | 32k | Small computer-use model, answers click points on a 0-1000 grid. 13/14. |
-| `holo4` | Holo4-35B-A3B Q4_K_M + vision projector | llama.cpp | 32k | Computer-use agent for multi-step jobs; 46/48 on real apps. 15 GB VRAM in use. |
-| `qwen3.8-27b`, `qwen4-unsloth` | Qwen3.8-27B, Qwen4-35B-A3B UD-Q3_K_XL | llama.cpp | 64k-96k | Older baselines, both 48/48. |
+## What you need
 
-Two more entries don't chat: `qwen-image` (Qwen-Image-2.1 Omni, for `oc image`) and `h3-video` (MiniMax-H3 Ref2VA, for
-`oc video`). Both run in [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) and wait in the same queue.
-
-Uncensored (abliterated) versions of most of these run just as well. My comparison of refusals, coding and speed is in [`docs/UNCENSORED-MODELS.md`](docs/UNCENSORED-MODELS.md).
-
-The `strata-*-vision` entries need Strata's run config with pictures on: `strata launch --vision on` (or `cpu`) once,
-then copy the saved run config next to the others (see [Install](#install)).
-
-## Numbers from my machine
-
-Everything below was measured on the box above. The coding eval is 16 small tasks (10 easy, 6 harder), 3 runs
-each, run through opencode, checked by scripts in `eval/`.
-
-<p align="center"><img src="docs/img/eval-score.svg" alt="Coding eval runs passed out of 48 per model"></p>
-
-<p align="center"><img src="docs/img/write-speed.svg" alt="Writing speed per model"></p>
-
-<p align="center"><img src="docs/img/task-time.svg" alt="Median seconds per coding task"></p>
-
-The image test is a synthetic 1600x1000 screen with six buttons (the model has to give a click point that lands on
-the right one) plus one line of text it has to read back exactly, run twice:
-
-<p align="center"><img src="docs/img/vision.svg" alt="Image test scores"></p>
-
-One thing that test showed: Qwen4 answers in pixels most of the time but switched to a 0-1000 grid on 3 of 12 click
-points. Anything that clicks for real has to pin the unit down in the prompt or check the numbers.
-
-### Smaller prompts
-
-Fewer tokens up front means less to read before every new session, and more room left in a 64k window:
-
-<p align="center"><img src="docs/img/prompt-tokens.svg" alt="Prompt tokens before the first message"></p>
-
-| | normal config | lean profile | lean + `coder` role |
-|---|---|---|---|
-| Coding eval, Qwen4-35B-A3B on Strata (16 tasks x 3) | 48/48 | 48/48 | 48/48 |
-| Median seconds per task, easy / harder | 6 / 10.5 | 4.5 / 8 | 5 / 7 |
-| Loads the right skill (4 prompts x 3) | 10/12 | 11/12 | 10/12 |
-
-With the `coder` role, 2 of the 3 planning runs asked for the skill as `plan`, which the profile denied. It allows that
-name now, but I haven't rerun the test.
-
-RAM in use while Strata is loaded: about 52 of 62 GB, the same in all three.
-
-A bigger window than 64k works too. Qwen4 found all six hidden facts in a 248k-token document, but my long
-sessions at 128k had two mistakes and the ones at 64k had none, so I stay on 64k for now ([the numbers](docs/STRATA-CONTEXT.md)).
-
-The raw logs stay on my machine; the numbers here are copied from them. To be clear about what this shows: the tasks are small. They show that the setup works for agent coding on one
-consumer GPU. They don't show that a 35B local model matches a hosted frontier model.
-
-## oc tty: no desktop at all
-
-For when you want every bit of VRAM and nothing else on screen. `oc tty` (run from a terminal on the desktop):
-
-1. Shows a warning with the apps that will be closed. Cancel is the default.
-2. Asks for your password (pkexec).
-3. Starts a console session on tty2 and checks it is really running there. Only then does it log the desktop out
-   (`uwsm stop`, the same as Omarchy's logout). If anything fails before that point, nothing is closed.
-4. The console is kmscon when it's installed: your monospace Nerd Font, full
-   colour, so opencode looks like it does in a terminal. Without kmscon it falls back to the plain console, where the
-   box lines and icons break.
-5. When you quit opencode you get a small menu: `d` closes the console and switches to tty1 (the login screen; log
-   in and Hyprland starts again with your apps), `o` opens oc again, `s` gives a shell, `r` restarts.
-
-The oc services and the loaded model keep running across the logout (it needs user lingering, which Omarchy has on).
-The desktop holds about 1.5 GB of VRAM on my machine; that is what you get back.
-
-Two root-owned scripts make this work (`oc/tty/oc-tty-root`, `oc/tty/oc-tty-session` in `/usr/local/libexec`). The
-installer offers them as an opt-in step, or run `oc/tty/install-root.sh`. Tested here: the console round trip with the
-desktop kept running (tty2 opens, `d` comes back to a drawn desktop). The full logout run is new, so try it once when
-you have nothing open that you care about.
-
-## Computer use with a local model
-
-`cu/` lets a local vision model drive GUI apps in a headless sandbox, so nothing opens on your desktop and your
-mouse is never touched. The model only points (`click(x,y)` on a 0-1000 grid); the harness turns that into a real
-click.
-
-![Holo-3.1-9B ticking boxes, answering a modal dialog, typing and clicking in the sandbox](docs/img/holo-demo.gif)
-
-*Holo-3.1-9B on the 4080, real time, recorded from the headless X11 sandbox with `cu/demo.sh` ([MP4](docs/img/holo-demo.mp4)).*
-
-- **X11:** `Xvfb` + `xdotool`. **Wayland:** headless sway + two tiny virtual-pointer helpers (`cu-vptr-hold` for
-  clicks, `cu-vptr-scroll` for the mouse wheel). `cu/build-tools.sh` builds them without root.
-- **Models:** `holo4` (Holo4-35B-A3B), `holo31` (Holo-3.1-9B) or `strata-qwen4-vision` (Strata Qwen4 with its
-  picture reader), through the same gate, so it queues and unloads like everything else.
-
-| Model | X11 | Wayland |
+| | What I use | Notes |
 |---|---|---|
-| Holo-3.1-9B | **30/30** | **30/30** |
-| Strata Qwen4 + picture reader | 20/30 | 13/30 |
+| **System** | Arch with Omarchy | The installer installs packages on Arch and Omarchy. On other systems it lists what to get. x86_64 and systemd only. |
+| **Graphics card** | RTX 4080 SUPER, 16 GB | NVIDIA. The shipped settings are for 16 GB. I haven't tried AMD or Intel cards. |
+| **RAM** | 64 GB | About 52 GB is in use, everything included, with the default model loaded. With less than 48 GB, use a smaller model on llama.cpp. |
+| **Programs** | **opencode 2.6 or newer**, llama-swap, Python 3, `gum` for `--pick`, `zenity` for `oc gui` and `oc tty` | Check `opencode --version` yourself: Arch's own package was still 2.4.3 in December 2026. The installer only checks that it's there. Newer ones are at [opencode.ai](https://opencode.ai). |
+| **Engine** | Strata, llama.cpp or both | Plus the model files, which you download once. The default model takes about 52 GB on my disk. |
 
-Three small tasks (click the named button, tick the named checkbox and submit, type into a box and submit), 10 runs
-each with random labels. Holo takes about 3-8 s a task. Qwen4's misses are aim errors, mostly up or down.
-
-```sh
-cu/sandbox.sh start x11
-DISPLAY=:5 GDK_BACKEND=x11 some-gtk-app &
-cu/cu.py --backend x11 --model holo31 click "the Save button"
-cu/sandbox.sh stop all
-```
-
-### Multi-step jobs on real apps
-
-`cu/cu_agent.py "goal"` lets the model plan every step itself: click, scroll, type, press keys, and say when it's done.
-`cu/apps.py` starts Chromium and LibreOffice inside the sandbox with a fresh profile, their own D-Bus session and no
-desktop portals, so they never open in the browser or office suite you already have running.
-
-![Computer use on real apps: runs passed out of 48](docs/img/computer-use.svg)
-
-| Task (3 runs each) | Holo-3.1 X11 | Holo-3.1 Wayland | Holo4 X11 | Holo4 Wayland |
-|---|---|---|---|---|
-| Long page: scroll, fill the form, pick from a drop-down | 0/3 | 1/3 | 3/3 | 3/3 |
-| Shipping form: 30-item drop-down, radio buttons | 3/3 | 3/3 | 3/3 | 3/3 |
-| Cookie banner first, then a sign-up form | 1/3 | 1/3 | 3/3 | 2/3 |
-| Delete one row in a 25-row list, save | 1/3 | 1/3 | 3/3 | 3/3 |
-| Menu bar with nested submenus | 3/3 | 3/3 | 3/3 | 3/3 |
-| Expand a collapsed section, change two settings | 3/3 | 3/3 | 3/3 | 3/3 |
-| Calc: text, number, a formula, save | 1/3 | 2/3 | 3/3 | 2/3 |
-| Calc: rename the sheet through the menu, save | 3/3 | 3/3 | 3/3 | 3/3 |
-| **Total** | **15/24** | **17/24** | **24/24** | **22/24** |
-
-Every run is judged by what actually happened (what the page received, what's in the saved file), never by the
-model saying it's done. Holo4 had 15 GB of VRAM in use and took a median of about 72 s a task; Holo-3.1 (8.3 GB of
-model files, all on the GPU) took a median of about 39 s, but it types without clicking the field first, loops on
-drop-downs and sometimes says "done" when it isn't. So: Holo4 for real jobs, Holo-3.1 for single clicks. A cold swap from Strata Qwen4 costs about 8 s (Holo-3.1)
-or 13 s (Holo4), and about 17-20 s back.
-
-```sh
-cu/sandbox.sh start x11
-DISPLAY=:5 GDK_BACKEND=x11 python3 cu/testapp.py tabs /tmp/tabs.json '{}' &    # a small settings window to drive
-cu/cu_agent.py "Open the Display tab, tick Dark mode, then press Apply." --backend x11 --model holo4
-cat /tmp/tabs.json                                                               # what actually got applied
-cu/cu_hard_eval.py --backend wayland --model holo4 --runs 3 --keep /tmp/cu-runs  # the real-app eval (starts its own sandbox)
-```
-
-It also works from inside an opencode session: the model runs `cu.py` as a shell command (with
-`CU_JOIN_HOLDER=1`, so it uses the session's own turn at the gate). [`cu/SKILL.md`](cu/SKILL.md) is a ready skill
-file for agents that read skills, and [`docs/COMPUTER-USE.md`](docs/COMPUTER-USE.md) has the details.
+I've only tested it on this one PC.
 
 ## Install
 
-You need opencode 2.6+, [llama-swap](https://github.com/mostlygeek/llama-swap), Python 3, `gum` for `--pick`, and
-Strata and/or llama.cpp with your model files.
+### 1. Run the installer
 
-The easy way is the one-file installer from the [releases page](https://github.com/Somnius/oc-local-opencode/releases):
+Download `oc-local-opencode-0.3.0.run` from the [releases page](https://github.com/Somnius/oc-local-opencode/releases), then:
 
-```
-bash oc-local-opencode-0.3.0.run            # checks the system, shows a menu, asks before doing anything
-bash oc-local-opencode-0.3.0.run --check    # only show what it found
-bash oc-local-opencode-0.3.0.run --extract DIR   # just unpack the files
+```sh
+bash oc-local-opencode-0.3.0.run --check   # only looks: system, card, RAM, what you already have
+bash oc-local-opencode-0.3.0.run           # shows a menu and a plan, and asks before it does anything
 ```
 
-It looks at the OS, GPU, RAM and which tools you already have, then offers only the steps you need: packages
-through pacman (Arch and Omarchy for now; on other systems it lists what to install), llama-swap from its GitHub
-release with the checksum checked, Strata through its own signed installer (off by default), oc itself, and on
-Omarchy the bar widget. Nothing runs until you confirm the plan.
+It asks for `sudo` only for packages and for the optional `oc tty`. llama-swap comes from its GitHub release with the checksum
+checked, and Strata from its own signed installer. Strata is off in the menu by default, so tick it if you want the default
+model and don't have it yet. `--list` shows the files inside, and `--extract DIR` unpacks them without installing.
 
-Or from a clone:
+Everything goes into `~/.local`. If `oc` isn't found afterwards, put `~/.local/bin` on your `PATH` and open a new terminal:
 
+```sh
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc
 ```
+
+<details>
+<summary>Install from a clone instead</summary>
+
+```sh
 git clone https://github.com/Somnius/oc-local-opencode
 cd oc-local-opencode
 oc/install.sh
 ```
 
-Either way it installs into `~/.local` (make sure `~/.local/bin` is on your `PATH`) and two systemd user units,
-plus the Omarchy widget if you have Omarchy. No root. After that:
+This installs `oc`, and the widget files on Omarchy. You get opencode and your engine yourself. The `llama-swap` program has to be
+at `~/.local/bin/llama-swap`, because that's the path the service runs. For the extras, run `cu/build-tools.sh` (computer use)
+or `oc/tty/install-root.sh` (`oc tty`) once.
+</details>
 
-1. Edit `~/.config/llama-swap/config.yaml`. The shipped one is my config: it points at my model files, uses
-   `taskset -c 0-23` for my 32-thread CPU, and expects `llama-swap` in `~/.local/bin`. Change the paths and the
-   CPU list for your machine. A reinstall never overwrites it.
-2. For Strata models: launch each model once with `strata launch`. Strata saves its run config in
-   `~/.local/state/strata/launch/`; copy it to `~/.config/llama-swap/strata-qwen4.json` (or
-   `strata-nemochonk.json`), the names the config uses.
-3. Add the `local` provider from `examples/opencode.provider-example.json` (the one-file installer
-   also copies it to `~/.local/share/oc-local-opencode/examples/`) to your `~/.config/opencode/opencode.json`. Without it, `oc`
-   opens opencode on whatever model it used before.
-4. Run `oc`.
+### 2. Get the default model
 
-`oc/README.md` has the full walkthrough and the limits.
+**No Strata?** Skip this step. Install llama.cpp, download a GGUF model, and set it up in step 3. On Arch that's
+`sudo pacman -S llama-cpp ggml-cuda`; `ggml-cuda` is the part that uses the graphics card. I use LM Studio's builds myself, so I
+haven't tried the Arch ones.
 
-Tests:
+Start the model once with Strata. This downloads it and saves its settings:
 
-```
-python3 -I oc/tests/test_gate.py   # no GPU needed, all should pass
-python3 -I oc/tests/test_video.py   # oc video and oc setup with a stand-in for the model
-python3 -I oc/tests/test_gate_edge.py   # clients that leave, idle clocks, priority requests
-oc/tests/test_stack.sh             # 18 checks on the real GPU: cold start, sharing, swap, unload, speed
+```sh
+strata launch --model gsq-rco-q3_k_xxs --family qwen4-35b-a3b --context 64k --vision off
 ```
 
-### Coming from opencode-local-gate
+When `strata launch --status` says "ready at", stop it and give `oc` a copy of those settings:
 
-Run the new `.run` installer and restart any open `oc` session. The `oc` command, your settings and the services keep their
+```sh
+strata launch --stop
+cp ~/.local/state/strata/launch/gsq-rco-q3_k_xxs-64k.json ~/.config/llama-swap/strata-qwen4.json
+```
+
+Then open the copy and set `"drafting"` to `"auto"`, if it isn't already. That's how I run it, and it's what my speed numbers use.
+
+### 3. Fit the config to your PC
+
+Open `~/.config/llama-swap/config.yaml`. It's my own config, so check these lines:
+
+| Line | Change it to |
+|---|---|
+| `"cpu": "taskset -c 0-23 nice -n 10"` | The cores the model may use. Mine leaves 8 of 32 threads free. |
+| `"models": ...` | The folder with your GGUF files. Each llama.cpp entry has a `-m` path inside it, so check that too. |
+| `"llama273"`, `"llama286"`, `"llama289"` | The folders with `llama-server`. Mine come with LM Studio. |
+
+With your own llama.cpp, find the entry of the model you want, for example `"qwen3.8-27b"`. Change `"${llama273}/llama-server"` to
+the path `which llama-server` prints, remove the `export LD_LIBRARY_PATH=...;` part, and point `-m` at your GGUF file.
+
+You can leave the models you don't have. Nothing happens until you ask for one. A reinstall never overwrites this file.
+
+### 4. Tell opencode about it
+
+opencode needs two things in `~/.config/opencode/opencode.json`: the `local` provider and the `"model"` line at the top. Both are
+in [`examples/opencode.provider-example.json`](examples/opencode.provider-example.json). If you don't have a config yet, use the
+example as it is:
+
+```sh
+mkdir -p ~/.config/opencode
+cp -n ~/.local/share/oc-local-opencode/examples/opencode.provider-example.json ~/.config/opencode/opencode.json
+```
+
+If you already have one, `cp -n` leaves it alone, so copy the two parts in by hand. From a clone, use the file in `examples/`.
+Without this step `oc` opens opencode on whatever model it used before.
+
+**No Strata?** Change the top line to your model, for example `"model": "local/qwen3.8-27b"`. For `oc ask`, add
+`export STRATA_ASK_MODEL=qwen3.8-27b` to your `~/.bashrc`.
+
+## Your first session
+
+```sh
+cd my-project
+oc
+```
+
+Type something like *"explain what this project does"*. The first message takes 15-30 seconds while the model loads. After
+that you only wait for the answer. If you leave it alone for 5 minutes, the model unloads and the next message loads it again.
+
+In a second terminal, `oc status` shows what's going on. Close opencode when you're done. Within about 50 seconds
+`oc status` shows no model and your memory is back.
+
+## Examples
+
+**Ask something from the shell.** Only the answer goes to stdout, so it works in scripts:
+
+```sh
+oc ask "explain this error: Invalid cross-device link"
+git diff | oc ask "review this"
+oc ask -m strata-nemochonk "same question, other model"
+```
+
+**Start a session for a certain job**, then pick it up later with the same choices:
+
+```sh
+oc --pick        # role, skills, MCP servers
+oc --pick -c     # continue the last session; asks only if nothing was saved
+```
+
+**Work with a smaller prompt.** On my setup, with 43 skills and a few MCP servers, this halves what opencode sends before your
+first message. It's built around my own tools, so edit `~/.config/oc/profiles/lean.json` to fit yours:
+
+```sh
+oc --profile lean
+```
+
+**Make a picture or a clip.** These are optional. Run `oc setup image` (15 GB) or `oc setup video` (33 GB) first, then
+`oc stop` once:
+
+```sh
+oc image "a lighthouse at dusk, film photo"
+oc image --edit room.jpg "paint the wall dark blue"
+oc video --draft "a paper boat drifts down a rainy street"   # upright; --aspect wide for a TV
+```
+
+Read the [licence note](docs/GUIDE.md#1-set-up) before you use them. The clip model's licence gives no permission in the EU, the
+UK, South Korea or the US, and the picture model is for non-commercial use only.
+
+**Free the card now**, for a game or anything else:
+
+```sh
+oc unload
+```
+
+The [easy guide](docs/GUIDE.md) goes through all of this step by step.
+
+## Which model
+
+Only one is loaded at a time. Switch with `/models` in opencode or `-m ID` in `oc ask`.
+
+| If you want | Use | Coding test | Speed | Context |
+|---|---|---|---|---|
+| **The best all-rounder. Start here.** | `strata-qwen4` | 48/48 | 220-290 tok/s | 64k |
+| A second opinion from a bigger model | `strata-nemochonk` | 48/48 | ~70 tok/s | 64k |
+| llama.cpp instead of Strata | `qwen3.8-27b` | 48/48 | ~49 tok/s | 96k |
+| The fastest one on llama.cpp | `muse15` | 47/48 | 100-142 tok/s | 32k |
+| To ask about a picture | `strata-qwen4-vision` | | | 64k |
+| To have it click through apps | `holo4` | | | 32k |
+
+<details>
+<summary>All the models in the shipped config</summary>
+
+| ID | Model | Engine | Notes |
+|---|---|---|---|
+| `strata-qwen4` | Qwen4-35B-A3B GSQ-RCO-Q3_K_XXS | Strata | The default. |
+| `strata-qwen4-vision` | the same, plus its picture reader on the CPU | Strata | 14/14 on my image test. |
+| `strata-nemochonk` | Mistral 5 Nano (NemoChonk-Nano-95B-A7B) Compact | Strata | |
+| `strata-nemochonk-vision` | the same, plus its picture reader | Strata | 14/14, but about 80-120 s per screenshot. Needs Strata 0.2.36 or newer. |
+| `muse15` | Muse Glimmer 1.5 30B UD-IQ3_XXS + DFlash-2 drafter | llama.cpp | The drafter only fits with a 32k window and an 8-bit KV cache, and only if your desktop leaves enough VRAM free. Without it, ~46 tok/s. |
+| `cascade3` | Nemotron-Labs Cascade-3 30B-A3B | llama.cpp | ~76 tok/s, 43/48. |
+| `qwen3.8-27b` | Qwen3.8-27B IQ3_XXS | llama.cpp | |
+| `qwen4-unsloth` | Qwen4-35B-A3B UD-Q3_K_XL | llama.cpp | ~60 tok/s, 48/48. The same model is much faster on Strata. |
+| `holo4` | Holo4-35B-A3B Q4_K_M | llama.cpp | Computer use, multi-step jobs. Uses 15 GB of VRAM. |
+| `holo31` | Holo-3.1-9B | llama.cpp | Computer use, single clicks. |
+| `qwen-image` | Qwen-Image-2.1 Uncensored Omni v0.2 | stable-diffusion.cpp | For `oc image`. |
+| `h3-video` | MiniMax-H3 Ref2VA | stable-diffusion.cpp | For `oc video`. |
+
+For another Strata model, start it once with `strata launch` and copy its settings next to the first one, under the name the
+config uses (`strata-nemochonk.json`, `strata-qwen4-vision.json`). For a `-vision` entry, launch it with `--vision cpu`. The
+NemoChonk command is in [`oc/README.md`](oc/README.md#pieces).
+</details>
+
+I also compared most of these with their uncensored versions: [the results](docs/UNCENSORED-MODELS.md).
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `oc` | Opens opencode on the local model. Any opencode option works after it. |
+| `oc --pick` | Asks for a role, then the skills and MCP servers. `oc --pick -c` or `-s ID` brings them back. |
+| `oc --profile lean` | A smaller fixed setup, with two extra agents (`desktop` and `ops`) on Tab. It fits my tools, so edit it for yours. |
+| `oc --native` | Opens `opencode-native`, the Rust preview client, if you have it. |
+| `oc ask "prompt"` | One question, answer on stdout. `strata-ask` is the same command. |
+| `oc image "prompt"` | Makes a picture, or changes one with `--edit FILE`. |
+| `oc video "prompt"` | Makes a short clip with sound. `--cast NAME` keeps a person the same from clip to clip. |
+| `oc setup` | Shows what pictures and clips still need. `oc setup image` or `oc setup video` gets it. |
+| `oc status` | Sessions, the line, the loaded model, VRAM and RAM. |
+| `oc monitor` | Strata's live monitor: speed, GPU, recent requests. |
+| `oc unload` | Unloads the model now. Asks first if a session is open. |
+| `oc stop` | Unloads and stops the services too. Asks first if a session is open. |
+| `oc guard on [HOT [RESUME]]` | Pauses the model for a moment when the card reaches HOT °C. `oc guard on 71 60` keeps mine near 75 °C. Off by default; `oc guard off` turns it off again. |
+| `oc log` | Follows the logs. |
+| `oc gui` | A small window with the main actions, for desktops without the widget. |
+| `oc tty` | Closes the desktop and runs `oc` on a text console. |
+
+On Omarchy there's also a bar widget. It shows the loaded model, and a click opens a card with the main actions:
+
+<p align="center"><img src="docs/img/widget-bar.png" width="300" alt="Omarchy bar widget showing strata-qwen4"></p>
+
+### Roles
+
+You pick one with `oc --pick`. A role is a short prompt that replaces opencode's own base prompt for the build agent (the
+default one). The plan agent keeps its own.
+
+| Role | For |
+|---|---|
+| `coder` | Changes code and runs the tests after editing. |
+| `reviewer` | Reads a diff and reports real bugs. It's told to change nothing. |
+| `writer` | Drafts and edits text in your voice, without making up facts. |
+| `translator` | Keeps formatting, code and terms consistent. |
+| `researcher` | Searches first, cites its sources, says what it couldn't verify. |
+| `opencode-default` | opencode's own prompt. |
+
+They're Markdown files in `~/.config/oc/prompts/`. Edit them, or add `name.md` to get a new role. A reinstall keeps
+your versions.
+
+## Numbers from my PC
+
+RTX 4080 SUPER 16 GB, Ryzen 9 5950X, 64 GB RAM. The coding test is 16 small tasks (10 easy, 6 harder), run 3 times each
+through opencode, and scripts in [`eval/`](eval/) check the results. The raw logs stay on my PC.
+
+<p align="center"><img src="docs/img/eval-score.svg" alt="Coding eval runs passed out of 48 per model"></p>
+<p align="center"><img src="docs/img/write-speed.svg" alt="Writing speed per model"></p>
+<p align="center"><img src="docs/img/task-time.svg" alt="Median seconds per easy coding task"></p>
+
+**What this shows:** the setup works for coding on one consumer card, and Qwen4 on Strata is the fastest by far. The tasks are
+small, so it doesn't show that a local model matches a big hosted one.
+
+**A smaller prompt helps.** With all my skills and MCP servers, opencode sends about 14,000 tokens before my first message. The
+lean profile cuts that to about 7,000. Qwen4 still passed
+48 of 48, and the median task went from 6 to 4.5 seconds on the easy tasks and from 10.5 to 8 on the harder ones.
+That's three runs each, so take it as a direction ([details](docs/OC-SKILLS-MCP.md)).
+
+<p align="center"><img src="docs/img/prompt-tokens.svg" alt="Prompt tokens before the first message"></p>
+
+**A bigger window works too.** Qwen4 found every fact I hid in a document of 248k tokens. In long chat
+sessions, 64k was clean in 3 of 3 runs. At 128k, two runs had one mistake each and one was clean. That's too few to call 128k
+worse, but I stay on 64k for now ([details](docs/STRATA-CONTEXT.md)).
+
+<p align="center"><img src="docs/img/context-speed.svg" alt="Qwen4 writing speed after reading documents from 23k to 248k tokens"></p>
+
+**It can read a screen.** Six buttons to point at and one line of text to read back, twice:
+
+<p align="center"><img src="docs/img/vision.svg" alt="Image test scores"></p>
+
+Those buttons are big. On smaller ones Holo-3.1 hit 60 of 60 and Qwen4 33 of 60, so use a Holo model for clicking.
+
+## Computer use
+
+A local model can also work through real apps by itself: click, scroll, type, use menus. It happens on a hidden display,
+so nothing opens on your desktop and your mouse stays yours.
+
+![Holo-3.1-9B ticking boxes, answering a modal dialog, typing and clicking in the sandbox](docs/img/holo-demo.gif)
+
+*Holo-3.1-9B in real time, recorded from the hidden display ([MP4](docs/img/holo-demo.mp4)).*
+
+Tick "Computer use sandbox" in the installer. You also need GTK 4 for Python (`python-gobject`) for the test window and the
+`holo4` model files (22 GB), which you download yourself to the path in the config. From a clone, use its `cu/` folder. Then:
+
+```sh
+cd ~/.local/share/oc-local-opencode/cu
+./sandbox.sh start x11
+DISPLAY=:5 GDK_BACKEND=x11 python3 testapp.py tabs /tmp/tabs.json '{}' &
+./cu_agent.py "Open the Display tab, tick Dark mode, then press Apply." --backend x11 --model holo4
+cat /tmp/tabs.json        # what really got applied
+./sandbox.sh stop all
+```
+
+On eight jobs in real Chromium and LibreOffice, three runs each on X11 and on Wayland:
+
+<p align="center"><img src="docs/img/computer-use.svg" alt="Computer use on real apps: runs passed out of 48"></p>
+
+Use Holo4 for real jobs and Holo-3.1 for single clicks. Every run is judged by what actually got saved, not by the model
+saying it's done. [`docs/COMPUTER-USE.md`](docs/COMPUTER-USE.md) has every task, and [`cu/SKILL.md`](cu/SKILL.md) is a skill
+file for your agent.
+
+## oc tty: no desktop at all
+
+For when you want every bit of VRAM. On my PC the desktop holds about 1.5 GB.
+
+`oc tty` lists the apps it will close (Cancel is the default) and asks for your password. It checks that the console is
+really running before it logs the desktop out. When you quit opencode, press `d` to get back to the login screen.
+
+It's an optional step in the installer, Omarchy only for now. It installs two scripts that run as root. Without `kmscon` the
+console can't draw the icons and box lines properly. I've tested going to
+the console and back with the desktop still running. The full logout is new, so save your work before you try it.
+
+## When something goes wrong
+
+| What you see | What to do |
+|---|---|
+| Nothing happens for a while | Run `oc status`. The model is loading, or another session has the card and yours is waiting. |
+| opencode opens on a different model | Do [step 4](#4-tell-opencode-about-it), or pick a `local` model with `/models`. |
+| The model doesn't start | `oc log` shows why. Look for a wrong path in `~/.config/llama-swap/config.yaml` first. |
+| `oc: command not found` | Add `~/.local/bin` to your `PATH` ([step 1](#1-run-the-installer)). |
+| `oc` asks to stop another program | Something else is using the card, like LM Studio or Ollama. It never stops them without asking. |
+| Out of memory | Close other programs that use the card, or pick a smaller model. |
+| The card gets hot | `oc guard on 71 60` |
+| You want the memory back right now | `oc unload` |
+
+Something else? [Open an issue](https://github.com/Somnius/oc-local-opencode/issues) with the output of `oc status` and the
+last lines of `oc log` (Ctrl+C stops it). Read them first and take out anything private.
+
+## Good to know
+
+- One model at a time, on purpose. Two sessions never run side by side.
+- If one tool run takes longer than 45 seconds while another window waits, the other window gets its turn first.
+- When others are waiting, a session that has had the card for 30 minutes hands it over at its next pause.
+- `oc/install.sh` and the installer restart the services, which unloads a loaded model.
+- The services stay on in the background without a model. Together they use about 60 MB of RAM.
+
+[`oc/README.md`](oc/README.md) has the full list and how each rule is kept.
+
+## Updating from opencode-local-gate
+
+Run the new installer and restart any open `oc` session. The `oc` command, your settings and the services keep their
 names. The installer moves `~/.local/share/opencode-local-gate` (docs, examples, `cu/`) to `~/.local/share/oc-local-opencode`
 and leaves a link at the old path. `oc/install.sh` from a clone doesn't touch that folder.
-In an old clone, set the new address once: `git remote set-url origin https://github.com/Somnius/oc-local-opencode.git`.
+
+In an old clone, set the new address once:
+
+```sh
+git remote set-url origin https://github.com/Somnius/oc-local-opencode.git
+```
 
 ## Docs
 
-- [`docs/GUIDE.md`](docs/GUIDE.md): the easy guide to coding, questions, pictures and clips.
-- [`oc/README.md`](oc/README.md): how the gate, the queue and the unloading work, and what they don't do.
-- [`docs/OC-SKILLS-MCP.md`](docs/OC-SKILLS-MCP.md): attaching and detaching skills and MCP servers per session or
-  per agent, with the measurements.
-- [`docs/HARNESS-RESEARCH.md`](docs/HARNESS-RESEARCH.md): how other coding agents build their prompts and load
-  tools, skills and MCP servers, and which computer-use and browser tools work with a local model.
-- [`docs/COMPUTER-USE.md`](docs/COMPUTER-USE.md): computer use with local models: the sandbox results, what didn't
-  work, picture tests, and how NVIDIA's NOCA would fit.
-- [`cu/SKILL.md`](cu/SKILL.md): the computer-use sandbox, commands, models and results.
-- [`docs/STRATA-CONTEXT.md`](docs/STRATA-CONTEXT.md): bigger windows on the two Strata models, up to 256k: speed, RAM, and
-  why I stay on 64k for daily work.
-- [`docs/UNCENSORED-MODELS.md`](docs/UNCENSORED-MODELS.md): uncensored versions of each model against the original: refusals,
-  coding eval and speed.
-- [`eval/`](eval/): the coding tasks and the runner.
+| Read this | For |
+|---|---|
+| [`docs/GUIDE.md`](docs/GUIDE.md) | The easy guide: coding, questions, pictures and clips. |
+| [`oc/README.md`](oc/README.md) | How the line and the unloading work, settings, limits, tests. |
+| [`docs/OC-SKILLS-MCP.md`](docs/OC-SKILLS-MCP.md) | Skills and MCP servers per session, with measurements. |
+| [`docs/STRATA-CONTEXT.md`](docs/STRATA-CONTEXT.md) | Bigger context windows: speed, RAM, and what went wrong. |
+| [`docs/COMPUTER-USE.md`](docs/COMPUTER-USE.md) | Computer use: every result, and what didn't work. |
+| [`docs/UNCENSORED-MODELS.md`](docs/UNCENSORED-MODELS.md) | Uncensored models against the originals. |
+| [`docs/HARNESS-RESEARCH.md`](docs/HARNESS-RESEARCH.md) | How other coding agents handle prompts, tools and skills. |
+| [`eval/`](eval/) | The coding tasks and the runner. |
 
-The charts are SVGs built by `docs/img/make_charts.py` (standard library only). The terminal pictures are real
-`oc` output from my machine.
+To run the tests that need no graphics card, from a clone:
+
+```sh
+python3 -I oc/tests/test_gate.py
+python3 -I oc/tests/test_gate_edge.py
+python3 -I oc/tests/test_video.py
+```
+
+The charts come from `docs/img/make_charts.py`. The terminal pictures are real output from my PC.
 
 ## License
 

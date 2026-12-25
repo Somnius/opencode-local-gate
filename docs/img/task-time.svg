@@ -11,8 +11,8 @@
 <line x1="710.0" y1="48" x2="710.0" y2="260" stroke="#8b949e" stroke-opacity="0.25"/>
 <text x="710.0" y="278" font-size="11" fill="#8b949e" text-anchor="middle">80</text>
 <text x="290" y="77" font-size="13" fill="#8b949e" text-anchor="end">Qwen4-35B-A3B, Strata</text>
-<rect x="300" y="62" width="35.9" height="22" rx="3" fill="#e07a2f"/>
-<text x="343.9" y="77" font-size="12" fill="#8b949e">7 s</text>
+<rect x="300" y="62" width="30.8" height="22" rx="3" fill="#e07a2f"/>
+<text x="338.8" y="77" font-size="12" fill="#8b949e">6 s</text>
 <text x="290" y="111" font-size="13" fill="#8b949e" text-anchor="end">Muse Glimmer 1.5, llama.cpp</text>
 <rect x="300" y="96" width="92.2" height="22" rx="3" fill="#7c8aa0"/>
 <text x="400.2" y="111" font-size="12" fill="#8b949e">18 s</text>
