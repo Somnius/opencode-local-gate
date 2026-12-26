@@ -35,7 +35,8 @@ opencode ──> oc-gate :6262 ──> llama-swap :6263 ──> Strata (Qwen4-35
 needed, holds the session lock (so the model is unloaded about 50 s after the last user), and queues in the gate
 behind any opencode session that is working. It sends `x-oc-oneshot: 1`, so the gate is handed on as soon as its
 answer is sent instead of being held for the 45 s idle release. A coding agent (Claude Code, Codex...) can call it
-through its shell tool as a local second model, the way it would call any CLI.
+through its shell tool as a local second model, the way it would call any CLI: see
+[`docs/AI-AGENTS.md`](../docs/AI-AGENTS.md).
 
 **Apps with people waiting (priority).** An app that serves people, such as a game's Storyteller, can share the
 machine with coding sessions. It sends its own `x-opencode-session` plus `x-oc-priority: 1` and `x-oc-oneshot: 1`:

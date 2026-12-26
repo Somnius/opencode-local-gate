@@ -234,6 +234,9 @@ UK, South Korea or the US, and the picture model is for non-commercial use only.
 oc unload
 ```
 
+**Let another AI agent use it.** Any agent that can run shell commands can ask the local model, give it a coding job or make
+pictures. [This page](docs/AI-AGENTS.md) has a block to paste into its rules file, and what it should watch out for.
+
 The [easy guide](docs/GUIDE.md) goes through all of this step by step.
 
 ## Which model
@@ -430,6 +433,7 @@ git remote set-url origin https://github.com/Somnius/oc-local-opencode.git
 | Read this | For |
 |---|---|
 | [`docs/GUIDE.md`](docs/GUIDE.md) | The easy guide: coding, questions, pictures and clips. |
+| [`docs/AI-AGENTS.md`](docs/AI-AGENTS.md) | Driving `oc` from another AI agent: commands, exit codes, HTTP, stopping a job safely. |
 | [`oc/README.md`](oc/README.md) | How the line and the unloading work, settings, limits, tests. |
 | [`docs/OC-SKILLS-MCP.md`](docs/OC-SKILLS-MCP.md) | Skills and MCP servers per session, with measurements. |
 | [`docs/STRATA-CONTEXT.md`](docs/STRATA-CONTEXT.md) | Bigger context windows: speed, RAM, and what went wrong. |
