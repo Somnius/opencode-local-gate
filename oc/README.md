@@ -214,7 +214,7 @@ switch opencode's own "accept everything" setting on in the middle of such a ses
 
 Skills named in `~/.config/oc/private-skills` (one per line, `#` starts a comment) are never offered, named or allowed in
 `--pick`, `/oc` and `--profile`, also when a project's config allows them. For plain `oc`, deny them in your global opencode config too:
-it runs on opencode's background service, which reads only that. For your own repos, `release/pre-push` is a git hook that stops
+it runs on opencode's background service, which reads only that. For your own repos, `release/pre-push` in a clone of this repo is a git hook that stops
 a push whose new commits name one of them; the release build checks the same.
 
 A server or skill that a project's own `opencode.json` sets cannot be switched here; the menu shows it as "set by this project".
