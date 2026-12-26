@@ -81,15 +81,13 @@ I've only tested it on this one PC.
 
 ## Install
 
-> The [tools](#tools), `/oc` and `oc classify` are newer than the 0.3.0 installer. Until the next release, install from a clone to get them.
-
 ### 1. Run the installer
 
-Download `oc-local-opencode-0.3.0.run` from the [releases page](https://github.com/Somnius/oc-local-opencode/releases), then:
+Download `oc-local-opencode-0.4.0.run` from the [releases page](https://github.com/Somnius/oc-local-opencode/releases), then:
 
 ```sh
-bash oc-local-opencode-0.3.0.run --check   # only looks: system, card, RAM, what you already have
-bash oc-local-opencode-0.3.0.run           # shows a menu and a plan, and asks before it does anything
+bash oc-local-opencode-0.4.0.run --check   # only looks: system, card, RAM, what you already have
+bash oc-local-opencode-0.4.0.run           # shows a menu and a plan, and asks before it does anything
 ```
 
 It asks for `sudo` only for packages and for the optional `oc tty`. llama-swap comes from its GitHub release with the checksum
@@ -291,6 +289,19 @@ With `rea` on, the model may read files as it likes. The shell, debuggers and an
 - **It isn't a sandbox.** A program you allow to run can do anything you can. Open files you don't trust in a virtual machine.
 
 Only take apart what you're allowed to. The full rules are in [`oc/README.md`](oc/README.md#choosing-skills-and-mcp-servers-per-session).
+
+### Skills you want to keep private
+
+`oc --pick` and `/oc` list every skill opencode finds on your PC. If there's one that no model should get, put its name in
+`~/.config/oc/private-skills`, one per line. `oc --pick`, `/oc` and `oc --profile` then leave it out, even if a project asks for it.
+
+For plain `oc` and `opencode`, also add this to your `~/.config/opencode/opencode.json`, then run `opencode service restart`:
+
+```json
+"permissions": [{ "action": "skill", "resource": "my-private-skill", "effect": "deny" }]
+```
+
+This hides the skill. It doesn't lock the files: a model that may use the shell can still open them if it knows where they are.
 
 ## Which model
 

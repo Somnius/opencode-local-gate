@@ -24,6 +24,18 @@ pat+="|192\.168\.|(^|[^0-9.])(10\.$o|172\.(1[6-9]|2[0-9]|3[01])|100\.(6[4-9]|[7-
 # (they look like IPs) and the placeholder key strata-local
 harmless='s/^[0-9]{2}\.[0-9]{2}\.[0-9]{3}\.[0-9]{3} ([IWEDT]) /\1 /; s/(TOKEN=|apiKey": ")strata-local([^A-Za-z0-9_-]|$)/\2/g'
 found=0
+# your private skills (~/.config/oc/private-skills): say where, never print the name
+list="${XDG_CONFIG_HOME:-$HOME/.config}/oc/private-skills"
+if [ -e "$list" ]; then
+  names="$(sed 's/#.*//; s/^[[:space:]]*//; s/[[:space:]]*$//' "$list")" || { echo "$0: cannot read $list" >&2; exit 2; }
+  names="$(grep . <<< "$names" || true)"
+  if [ -n "$names" ]; then
+    n="$(find "$@" -printf '%P -> %l\n' | { grep -caiFf <(printf '%s\n' "$names") || [ $? = 1 ]; })"   # file, folder and link names
+    if [ "$n" != 0 ]; then echo "$n file or folder names hold the name of a private skill"; exit 1; fi
+    n="$({ grep -raniFf <(printf '%s\n' "$names") -- "$@" /dev/null || [ $? = 1 ]; } | tr -d '\0' | cut -d: -f1,2)"
+    if [ -n "$n" ]; then found=1; while IFS= read -r l; do printf '%s: a private skill is named here\n' "$l"; done <<< "$n"; fi
+  fi
+fi
 while IFS= read -r -d '' f; do
   hits="$(sed -E "$harmless" "$f" | { grep -anEi "$pat" || [ $? = 1 ]; } | tr -d '\0')"   # 1 = no match; an error stops the script
   if [ -n "$hits" ]; then found=1; while IFS= read -r l; do printf '%s:%s\n' "$f" "$l"; done <<< "$hits"; fi

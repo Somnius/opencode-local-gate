@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# git hook: stops a push whose new commits name a private skill (~/.config/oc/private-skills), in a file, a path, a message,
+# or a branch or tag name. Install in a clone: cp release/pre-push .git/hooks/
+set -uo pipefail
+stop() { echo "pre-push: $*" >&2; echo "pre-push: nothing was pushed" >&2; exit 1; }
+list="${XDG_CONFIG_HOME:-$HOME/.config}/oc/private-skills"
+[ -e "$list" ] || { echo "pre-push: no list at $list, nothing checked" >&2; exit 0; }
+names="$(sed 's/#.*//; s/^[[:space:]]*//; s/[[:space:]]*$//' "$list")" || stop "cannot read $list"
+names="$(grep . <<< "$names")" || exit 0
+# count, not grep -q: that stops early, and with pipefail a hit would then look like none
+hits() { grep -caiFf <(printf '%s\n' "$names"); }
+while read -r _ new ref _; do
+  [[ "$new" =~ ^0+$ ]] && continue
+  [ "$(hits <<< "$ref")" = 0 ] || stop "the branch or tag has the name of a private skill"
+  [ "$(git cat-file -t "$new")" != tag ] || [ "$(git cat-file tag "$new" | hits)" = 0 ] || stop "a tag text names a private skill"
+  commits="$(git rev-list "$new" --not --remotes="$1")" || stop "could not list the commits"
+  for c in $commits; do
+    text="$(git -c core.quotePath=false show -m --format=%B --name-only "$c" && git show -m --format= -U0 --text "$c" | { grep -a '^+' || true; } | tr -d '\0')" || stop "could not read commit ${c:0:7}"
+    [ "$(hits <<< "$text")" = 0 ] || stop "commit ${c:0:7} names a private skill"
+  done
+done
+exit 0

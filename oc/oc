@@ -313,6 +313,8 @@ if [ -n "$profile" ] && [[ "$client" != "$HOME"/.local/lib/oc/oc-@(ask|image|vid
   pf="$HOME/.config/oc/profiles/$profile.json"
   [ -f "$pf" ] || { say "no profile $pf (installed ones: $(ls "$HOME/.config/oc/profiles" 2>/dev/null | sed 's/\.json$//' | tr '\n' ' '))"; exit 2; }
   export OPENCODE_CONFIG="$pf"
+  if [ -e "${XDG_CONFIG_HOME:-$HOME/.config}/oc/private-skills" ]; then   # they stay off, whatever the profile says
+    OPENCODE_CONFIG_CONTENT=$("$HOME/.local/lib/oc/oc-pick.py" private) || exit 1; export OPENCODE_CONFIG_CONTENT; fi
   if [ "$client" = "$OPENCODE" ]; then pargs=(--standalone); else say "note: $client may not apply the profile (it uses the background service)"; fi
 fi
 

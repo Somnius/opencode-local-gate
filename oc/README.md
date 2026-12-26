@@ -212,6 +212,11 @@ rights, so open hostile files in a VM. The rules are a guard against mistakes, n
 its own settings. In a project whose settings, or an agent of yours, allow the shell without asking, `rea` is not offered. Don't
 switch opencode's own "accept everything" setting on in the middle of such a session: oc sees it only at the next answer.
 
+Skills named in `~/.config/oc/private-skills` (one per line, `#` starts a comment) are never offered, named or allowed in
+`--pick`, `/oc` and `--profile`, also when a project's config allows them. For plain `oc`, deny them in your global opencode config too:
+it runs on opencode's background service, which reads only that. For your own repos, `release/pre-push` is a git hook that stops
+a push whose new commits name one of them; the release build checks the same.
+
 A server or skill that a project's own `opencode.json` sets cannot be switched here; the menu shows it as "set by this project".
 `oc --profile lean` is the fixed alternative (a saved overlay with `desktop` and `ops` agents). Measurements:
 `docs/OC-SKILLS-MCP.md`. How the tools are defined: `catalog/README.md`.

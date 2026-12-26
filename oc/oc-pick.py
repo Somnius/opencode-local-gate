@@ -195,7 +195,9 @@ def main(a):
     elif cmd == "sweep" and n == 1:
         return 0 if S.sweep() else 1
     elif cmd == "fixed" and n == 1:
-        print(json.dumps(S.fixed_rules()))
+        print(json.dumps(S.fixed_rules(Path.cwd())))
+    elif cmd == "private" and n == 1:    # for oc --profile
+        print(json.dumps(S.private_config(Path.cwd())))
     elif cmd == "menu" and n in (2, 3):
         return answer(lambda: menu(*a[1:]))
     elif cmd == "set" and n in (5, 6) and a[2] in S.KINDS and a[4] in ("on", "off"):

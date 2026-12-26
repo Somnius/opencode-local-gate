@@ -12,7 +12,7 @@ if os.environ.get("OC_MENU_TEST") != "inside":
     if not all(map(shutil.which, ("opencode", "tmux", "unshare", "gum"))):
         print("SKIP: needs opencode, tmux, unshare and gum"); sys.exit(0)
     if len(sys.argv) == 1:            # every case has its own namespace, so they run side by side
-        ps = [subprocess.Popen([sys.executable, __file__, c], stdout=subprocess.PIPE, text=True) for c in ("main", "limits", "repair", "project", "plain", "pick", "launcher", "guards")]
+        ps = [subprocess.Popen([sys.executable, __file__, c], stdout=subprocess.PIPE, text=True) for c in ("main", "limits", "private", "agentcfg", "agentfile", "repair", "project", "plain", "pick", "launcher", "guards")]
         for p in ps: print(p.communicate()[0], end="")
         sys.exit(any(p.returncode for p in ps))
     t = tempfile.mkdtemp(prefix="oc-menu-")
@@ -120,6 +120,21 @@ def case_main():
         r.ask('TOOL execute {"code":"return await tools.three.ping({})"}'); time.sleep(1); want("a server that is off in the global config can be switched on", "PONG-three" in r.new())
         r.same_prefix()
     finally: r.stop()
+
+def case_private(agent=None):
+    """In a real opencode: a private skill that the project itself switches on stays out of the prompt and cannot be loaded."""
+    r = Rig(); (W / "cfg/oc").mkdir(parents=True, exist_ok=True); (W / "cfg/oc/private-skills").write_text("beta\n")
+    yes = [{"action": "skill", "resource": "*", "effect": "allow"}]
+    if agent == "file": (W / "proj/.opencode/agents").mkdir(parents=True); (W / "proj/.opencode/agents/build.md").write_text("---\npermissions:\n  - action: skill\n    resource: '*'\n    effect: allow\n---\n")
+    (W / "proj/opencode.json").write_text(json.dumps({"permissions": yes, **({"agents": {"build": {"permissions": yes}}} if agent == "config" else {})})); r.choose()
+    try:
+        r.start(); r.ask("first"); sent = lambda: json.dumps(r.reqs()[-1], ensure_ascii=False)
+        want("the other skill is in the prompt, the private one is not", "MARK-alpha" in sent() and "MARK-beta" not in sent())
+        r.ask('TOOL skill {"id":"beta"}'); time.sleep(1); want("asking for it by name is refused", "BODY-beta" not in sent())
+    finally: r.stop()
+
+def case_agentcfg(): case_private("config")
+def case_agentfile(): case_private("file")
 
 def case_limits():
     r = Rig(); r.choose()
@@ -253,6 +268,14 @@ def case_guards():
         box(permissions=[{"action": "shell", "resource": "*", "effect": "ask"}]); os.environ["OC_AUTO"] = "1"; r.choose(tools=["box"]); want("with --auto a global ask does not save the shell", set(eff()) == {"deny"}); del os.environ["OC_AUTO"]
         (W / "cfg/opencode/cli.json").write_text('{"session": {"permissions": "autoaccept"}}'); box(); want("opencode's own auto-accept setting counts too", eff() == ["deny"]); (W / "cfg/opencode/cli.json").unlink()
         box({"permissions": [{"action": "skill", "resource": "beta", "effect": "allow"}]}); row = next(x for x in S.rows(r.choice(), proj) if x["id"] == "beta"); want("a skill the project switches on is shown on", row["on"] and row["note"] == "set by this project")
+        L = W / "cfg/oc/private-skills"; L.parent.mkdir(parents=True, exist_ok=True); L.write_text("# mine\nbeta  # secret\n"); P.write_text(json.dumps({"permissions": [{"action": "skill", "resource": "beta", "effect": "allow"}]}))
+        c, gone = S.start(r.out, {"role": S.PLAIN, "tools": [], "skills": ["alpha", "beta"], "mcp": []}, proj)
+        want("a private skill is not offered, not chosen and not named", "beta" not in S.skill_ids(proj) and c["skills"] == ["alpha"] and gone == [] and not any(x["id"] == "beta" for x in S.rows(c, proj)) and "beta" not in r.out.read_text())
+        want("and it is denied in the text opencode reads last", S.fixed_rules(proj)["permissions"][-1] == {"action": "skill", "resource": "beta", "effect": "deny"} and json.loads(r.run("private").stdout)["permissions"][-1]["resource"] == "beta")
+        skill(W / "cfg/opencode/skills", "folder"); f = W / "cfg/opencode/skills/folder/SKILL.md"; f.write_text(f.read_text().replace("name: folder", 'name: "Hidden One"'))
+        L.write_text("hidden one\nALPHA\n"); want("found by its header name or in other letters", not {"folder", "alpha"} & set(S.skill_ids(proj)) and {"folder", "Hidden One", "alpha"} <= {x["resource"] for x in S.private_config(proj)["permissions"]})
+        L.unlink(); L.mkdir(); x = r.run("new", str(r.out)); y = r.run("private"); want("a list that cannot be read stops oc in one line", x.returncode and y.returncode and "Traceback" not in x.stderr + y.stderr and "private-skills" in y.stderr); L.rmdir()
+        want("without the list it is back", "beta" in S.skill_ids(proj))
         box(); C = W / "cat/catalog.json"; t = C.read_text(); C.unlink(); m = S.repair(r.out); want("no catalog for a moment: the tools stay chosen", m == "" and r.choice()["tools"] == ["box"]); C.write_text(t)
         P.write_text(json.dumps(allow("shell"))); m = S.repair(r.out); want("a tool that is dropped is named", "box" in m and r.choice()["tools"] == [])
         P.write_text("{}"); import importlib.util as u; T = u.module_from_spec(u.spec_from_file_location("t", W / "lib/oc-tools.py")); T.__spec__.loader.exec_module(T)

@@ -95,7 +95,20 @@ def project_servers(cwd):
 
 # ---------- skills, roles, catalog
 
-def skill_files(cwd):
+def private():
+    """Your own list of skills that oc never offers, names or allows: ~/.config/oc/private-skills, one name per line. Lower case.
+    A list that is there but cannot be read stops oc, rather than letting them through."""
+    f = CONF / "oc/private-skills"
+    try:
+        t = f.read_text()
+    except FileNotFoundError:
+        return set()
+    except (OSError, UnicodeDecodeError):
+        raise SystemExit(f"oc: cannot read {f}, so it cannot keep your private skills out")
+    return {s for s in (l.split("#")[0].strip().casefold() for l in t.splitlines()) if s}
+
+
+def found_skills(cwd):
     """{id: SKILL.md or None}; the first folder that has an id wins."""
     roots = [CONF / "opencode/skills", HOME / ".claude/skills", HOME / ".agents/skills"]
     d = Path(cwd).resolve()
@@ -110,6 +123,35 @@ def skill_files(cwd):
                 elif dp.count(os.sep) - str(r).count(os.sep) >= 3:
                     dns.clear()
     return dict(sorted(ids.items()))
+
+
+def names_of(sid, f):
+    """A skill's folder name and the name in its header, which can differ."""
+    m = re.search(r"^name:[ \t]*(.+?)[ \t]*$", f.read_text(errors="replace").split("\n---", 1)[0], re.M) if f else None
+    return {sid} | ({m[1].strip("\"'")} if m else set())
+
+
+def is_private(sid, f, listed):
+    return any(n.casefold() in listed for n in names_of(sid, f)) if listed else False
+
+
+def skill_files(cwd):
+    """found_skills() without your private ones."""
+    p = private()
+    return {k: f for k, f in found_skills(cwd).items() if not is_private(k, f, p)}
+
+
+def private_config(cwd):
+    """What keeps the private skills off, for the config opencode reads last. Agents get it too: their own rules come after all others."""
+    p = private()
+    if not p:
+        return {"permissions": []}
+    deny = set(p).union(*[names_of(k, f) for k, f in found_skills(cwd).items() if is_private(k, f, p)])
+    rules = [{"action": "skill", "resource": s, "effect": "deny"} for s in sorted(deny)]
+    agents = {a for c in global_config() + project_configs(cwd) + [jsonc(os.environ.get("OPENCODE_CONFIG", ""))]
+              for k in ("agents", "agent", "mode") if isinstance(c.get(k), dict) for a in c[k]}
+    agents |= {f.stem for f in agent_files(cwd)}
+    return {"permissions": rules, "agents": {a: {"permissions": rules} for a in sorted(agents)}}
 
 
 def skill_ids(cwd):
@@ -248,17 +290,20 @@ def unattended(rules):
     return [{**r, "effect": "deny"} if r.get("effect") == "ask" else r for r in rules]
 
 
-def fixed_rules():
-    """Rules of all catalog tools for OPENCODE_CONFIG_CONTENT. They name only the tool's own actions, so they do nothing while it is off."""
+def fixed_rules(cwd):
+    """Rules of all catalog tools for OPENCODE_CONFIG_CONTENT. They name only the tool's own actions, so they do nothing while it is off.
+    Then the private skills, so that a project cannot switch one on."""
     out = [r for i in catalog().values() for r in rules_of(i) if r.get("action") != "shell"]
-    return {"permissions": unattended(out) if auto() else out}
+    c = private_config(cwd)
+    return {**c, "permissions": (unattended(out) if auto() else out) + c["permissions"]}
 
 
 def clean(choice, cwd):
     """The choice without what no longer exists, and the names that were dropped."""
     cat, sk, gs = catalog(), skill_files(cwd), global_servers()
     owned = {i.get("skill") for i in cat.values()}
-    c, gone = dict(choice), []
+    c, gone, hide = dict(choice), [], private()
+    hide |= {k.casefold() for k in found_skills(cwd) if k not in sk}
     # a server that is a catalog tool (Context7) is switched there
     of = {n: i["id"] for i in cat.values() for n in (i.get("mcp") or {})}
     c["tools"] = list(choice.get("tools") or []) + [of[n] for n in choice.get("mcp") or [] if n in of]
@@ -273,7 +318,7 @@ def clean(choice, cwd):
     for k, good in ok.items():
         want = [x for x in dict.fromkeys(c.get(k) or []) if isinstance(x, str)]
         c[k] = [x for x in want if good(x)]
-        gone += [x for x in want if x not in c[k]]
+        gone += [x for x in want if x not in c[k] and not (k == "skills" and x.casefold() in hide)]
     return c, gone
 
 
