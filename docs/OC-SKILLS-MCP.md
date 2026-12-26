@@ -57,27 +57,22 @@ deny `server_*` in the profile, and allow it in one agent's `permissions`.
 ## Pick per session: `oc --pick`
 
 ```
-oc --pick                 # new session: a checklist of skills, then of MCP servers (gum); enter confirms
+oc --pick                 # new session: kind of session, tools, skills, MCP servers (gum); x ticks, enter goes on
 oc --pick -c              # continue the last session in this folder with the skills/MCP it had; no question
 oc --pick -s ses_...      # same for a given session id
 OC_PICK=1 oc              # same as --pick
 ```
 
-- **Role first.** The first question picks a role: `coder`, `reviewer`, `writer`, `translator`, `researcher`, or
-  `opencode-default`. A role is a master prompt in `~/.config/oc/prompts/<role>.md`; it replaces opencode's base
-  prompt for the build agent (opencode's agent `system` setting), while the skills list, AGENTS.md and the
-  environment block are still added. `opencode-default` keeps opencode's own prompt. Each role also sets which skills
-  start ticked (coder: code-smells, risk-kiss-plan, plan, functional-design, opencode; reviewer: code-smells; others:
-  none). Add a role by dropping a `.md` file into that folder; `oc/install.sh` never overwrites edited ones.
-- The checklist lists every skill opencode would find for this folder (global and project skill folders, symlinks
-  followed; id = folder name) plus the built-in `opencode` and `report`, and every MCP server in
-  `~/.config/opencode/opencode.json`. code-smells, risk-kiss-plan, plan, functional-design and opencode start ticked.
-- The choice becomes an overlay: deny every skill, allow the ticked ones, deny `<server>_*` for unticked servers, and
-  deny image/video/classify. It is saved as `~/.local/state/oc/session-picks/<session id>.json` when opencode exits
-  (the new session is found with `opencode session list`, created after the start time, same folder).
-- A resumed session whose choice is not saved (made before `--pick`, or in plain `oc`) gets the checklist again.
-- Skills that come from opencode plugins (the 6 Ponytail skills) are not on disk, so they are not in the checklist
-  and stay hidden in a picked session.
+- It asks what kind of session it is. That sets the role and ticks the tools and skills that fit; then you go through the
+  tools, the skills and the MCP servers. `/oc` in the window changes any of it later.
+- A role is a prompt in `~/.config/oc/prompts/<role>.md`. It replaces opencode's base prompt for the build agent, while the
+  skills list, AGENTS.md and the environment block are still added. `opencode-default` keeps opencode's own prompt.
+- Skills you didn't tick are hidden, and MCP servers you didn't tick are switched off for that window.
+- The choice is saved with the chat. A resumed chat without a saved choice gets the questions again.
+- Skills that come from opencode plugins are not on disk, so they are not in the list and stay hidden in a picked session.
+
+How it works now, with the tools and their limits: [`oc/README.md`](../oc/README.md#choosing-skills-and-mcp-servers-per-session).
+The measurements below are from the first version of `--pick`.
 
 Tested 2026-12-19: choosing `translator` gave "Καλημέρα, φίλοι. Το build πέτυχε." for "Good morning, friends. The
 build passed." (code word kept), and a capture of that session's request starts with the translator prompt and no

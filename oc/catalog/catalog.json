@@ -1,0 +1,19 @@
+{
+ "items": [
+  {"id": "code-review", "about": "review a change for real bugs, without touching files", "skill": "code-review"},
+  {"id": "context7", "about": "current documentation of libraries (online, no account)",
+   "mcp": {"context7": {"type": "remote", "url": "https://mcp.context7.com/mcp", "oauth": false}}},
+  {"id": "web-browser", "about": "use web pages: click, fill in, read", "skill": "web-browser",
+   "needs": [{"cmd": "playwright-cli", "how": "npm install -g @playwright/cli@0.1.27"}]},
+  {"id": "ci-fix", "about": "why the GitHub checks of a pull request fail", "skill": "ci-fix",
+   "needs": [{"cmd": "gh", "arch": "github-cli", "apt": "gh", "dnf": "gh"}]},
+  {"id": "sources", "about": "web research with checked quotes and numbered sources", "skill": "sources"},
+  {"id": "office", "about": "Word, Excel and PDF files", "skill": "office", "size": "about 110 MB",
+   "needs": [{"cmd": "soffice", "arch": "libreoffice-fresh", "apt": "libreoffice", "dnf": "libreoffice"}, {"cmd": "pdftotext", "arch": "poppler", "apt": "poppler-utils", "dnf": "poppler-utils"}],
+   "install": "office/install.sh", "installed": "@DATA@/office/.ready-1"},
+  {"id": "rea", "about": "reverse engineer programs, apps, APKs, firmware", "skill": "rea", "size": "about 240 MB",
+   "needs": [{"cmd": "npm", "arch": "npm", "apt": "npm", "dnf": "npm"}],
+   "install": "rea/install-rea.sh", "installed": "@DATA@/rea/mcp-rea.json", "mcp_file": "@DATA@/rea/mcp-rea.json", "rules": "rules/rea.json",
+   "version": "7.2.0", "version_file": "@DATA@/rea/node_modules/rea-agents/package.json"}
+ ]
+}

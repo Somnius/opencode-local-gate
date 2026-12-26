@@ -1,0 +1,22 @@
+{
+  "mcp": {
+    "rea": {
+      "type": "local",
+      "enabled": true,
+      "codemode": true,
+      "timeout": 450000,
+      "command": [
+        "/usr/bin/env", "-i",
+        "PATH=/usr/bin",
+        "HOME={env:HOME}",
+        "XDG_RUNTIME_DIR={env:XDG_RUNTIME_DIR}",
+        "LANG=C.UTF-8",
+        "NO_UPDATE_NOTIFIER=1",
+        "REA_AGENT_RESULT_BUDGET_BYTES=12288",
+        "REA_MCP_TOOL_FAMILIES=session,application,native,direct,enhanced,artifact,managed,firmware,uefi,android,apktool,flutter,pcap,browser,electron,javascript-runtime",
+        "/usr/bin/nice", "-n", "10",
+        "@NODE@", "@TARGET@/node_modules/rea-agents/scripts/rea.mjs", "mcp"
+      ]
+    }
+  }
+}

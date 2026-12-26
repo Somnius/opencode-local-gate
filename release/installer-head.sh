@@ -191,7 +191,8 @@ echo "${BOLD}Done.${RST}"
 note "edit ~/.config/llama-swap/config.yaml so the model entries point at your files"
 note "add the provider from ~/.local/share/oc-local-opencode/examples/opencode.provider-example.json to your opencode config"
 note "pictures and clips are optional: oc setup image, oc setup video (guide: ~/.local/share/oc-local-opencode/docs/GUIDE.md)"
-note "then run: oc   (or oc --pick to choose a role, skills and MCP servers)"
+note "then run: oc   (oc --pick asks what kind of session it is; /oc in the chat switches tools)"
+note "tools for Office files, reverse engineering and more: oc tools"
 note "log: $LOG"
 exit 0
 __PAYLOAD_BELOW__

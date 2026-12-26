@@ -13,6 +13,7 @@
   <a href="#install">Install</a> ·
   <a href="#your-first-session">First session</a> ·
   <a href="#examples">Examples</a> ·
+  <a href="#tools">Tools</a> ·
   <a href="#which-model">Which model</a> ·
   <a href="#commands">Commands</a> ·
   <a href="#numbers-from-my-pc">Numbers</a> ·
@@ -34,6 +35,7 @@ rest of the day. It also means two opencode windows end up fighting over the sam
 - **Cleans up after itself.** When you close the last window, the model goes and your RAM and VRAM are free again.
 - **Takes turns.** Open as many windows as you like. One task runs at a time and the rest wait in line.
 - **Switches models.** Pick another one inside opencode. The old one is stopped before the new one starts.
+- **Tools when you need them.** Type `/oc` in a chat to switch on Office files, a browser, code review, reverse engineering and more.
 - **Does more than code.** Quick questions from the shell, pictures, short clips and computer use go through the same line.
 
 The model runs on your PC. Your code goes to a hosted model only if you pick one in opencode yourself.
@@ -42,8 +44,8 @@ The model runs on your PC. Your code goes to a hosted model only if you pick one
 <tr>
 <td width="50%" valign="top"><img src="docs/img/oc-status.png" alt="oc status with the Strata model loaded"><br>
 <sub><code>oc status</code>: open sessions, the line, the loaded model, VRAM and RAM.</sub></td>
-<td width="50%" valign="top"><img src="docs/img/oc-pick.png" alt="oc --pick role menu"><br>
-<sub><code>oc --pick</code>: choose a role, then the skills and MCP servers for this session.</sub></td>
+<td width="50%" valign="top"><img src="docs/img/oc-pick.png" alt="oc --pick asking what kind of session this is"><br>
+<sub><code>oc --pick</code>: say what kind of session it is, then check the tools and skills it gets.</sub></td>
 </tr>
 </table>
 
@@ -78,6 +80,8 @@ second window would cut in halfway through the first one's task. You can [change
 I've only tested it on this one PC.
 
 ## Install
+
+> The [tools](#tools), `/oc` and `oc classify` are newer than the 0.3.0 installer. Until the next release, install from a clone to get them.
 
 ### 1. Run the installer
 
@@ -205,9 +209,11 @@ oc ask -m strata-nemochonk "same question, other model"
 **Start a session for a certain job**, then pick it up later with the same choices:
 
 ```sh
-oc --pick        # role, skills, MCP servers
+oc --pick        # kind of session, then tools, skills and MCP servers
 oc --pick -c     # continue the last session; asks only if nothing was saved
 ```
+
+In the chat, type `/oc` to change any of it. [Tools](#tools) shows what there is.
 
 **Work with a smaller prompt.** On my setup, with 43 skills and a few MCP servers, this halves what opencode sends before your
 first message. It's built around my own tools, so edit `~/.config/oc/profiles/lean.json` to fit yours:
@@ -238,6 +244,53 @@ oc unload
 pictures. [This page](docs/AI-AGENTS.md) has a block to paste into its rules file, and what it should watch out for.
 
 The [easy guide](docs/GUIDE.md) goes through all of this step by step.
+
+## Tools
+
+`oc` comes with seven tools. Each is on only in the chats where you want it, so it doesn't fill the prompt anywhere else.
+`oc --pick` ticks the ones that fit the kind of session, and you can change that.
+
+<p align="center"><img src="docs/img/oc-menu.png" width="760" alt="The /oc menu open in a chat, with office and rea switched on"></p>
+
+| Tool | What it's for | What it needs |
+|---|---|---|
+| `code-review` | Reads a change and reports real bugs, without touching files. | nothing |
+| `sources` | Web research with numbered sources and quotes checked against the page. | nothing |
+| `context7` | Current docs of libraries, from [Context7](https://context7.com). Online, no account. | nothing |
+| `web-browser` | Opens web pages, clicks, fills in, reads. | `playwright-cli`, which `oc tools add web-browser` gets with npm |
+| `ci-fix` | Finds out why the GitHub checks of a pull request fail. | `gh`, signed in |
+| `office` | Word, Excel and PDF files. | LibreOffice, poppler and about 110 MB: `oc tools add office` |
+| `rea` | Reverse engineering of programs, apps, APKs and firmware, with [REA](https://github.com/morluto/rea). | npm with Node.js 22.23.4+, 24.22.1+ or 26.12.1+, and about 240 MB: `oc tools add rea` |
+
+**Switch them on** with `/oc` in the chat: space switches, enter closes, and the model gets the change with your next message.
+Or pick them at the start with `oc --pick`. The choice is saved with the chat, and `oc --pick -c` brings it back. In a plain
+`oc` window, `/oc` first offers to reopen the same chat with the menu.
+
+**Install what one needs** with `oc tools add NAME`. It asks before it installs a program. `oc tools` lists what's ready and what's
+missing, and `oc tools remove NAME` deletes the tool's own files again.
+
+I tried these with `strata-qwen4`:
+
+- `office`: "make report.xlsx from sales.csv with a profit column and totals" took 56 seconds with loading. The formulas were real and the sums right.
+- `rea`: it found the code hidden in a small Linux program in about 45 seconds, only by reading it.
+- `web-browser`: it opened a small local page and clicked through it in 36 seconds with loading.
+- `code-review`: it found both bugs I had planted in a small change, in 16 seconds.
+
+That's one run each on small jobs, so it shows that they work, not how good they are. I haven't tried `context7`, `sources` or `ci-fix`
+on a real job yet, or `rea` on Windows programs, APKs or firmware. Decompiling needs Ghidra or JADX, which you install yourself.
+
+### REA asks first
+
+With `rea` on, the model may read files as it likes. The shell, debuggers and anything that writes ask you first:
+
+<p align="center"><img src="docs/img/oc-rea-asks.png" width="760" alt="opencode asking for permission before it runs the program"></p>
+
+- With `--auto` these are refused instead of asked.
+- "Always allow" holds until you close the window. One you gave for the shell earlier in the same project still counts.
+- If a project's settings or one of your agents allow the shell without asking, `rea` isn't offered there.
+- **It isn't a sandbox.** A program you allow to run can do anything you can. Open files you don't trust in a virtual machine.
+
+Only take apart what you're allowed to. The full rules are in [`oc/README.md`](oc/README.md#choosing-skills-and-mcp-servers-per-session).
 
 ## Which model
 
@@ -282,10 +335,13 @@ I also compared most of these with their uncensored versions: [the results](docs
 | Command | What it does |
 |---|---|
 | `oc` | Opens opencode on the local model. Any opencode option works after it. |
-| `oc --pick` | Asks for a role, then the skills and MCP servers. `oc --pick -c` or `-s ID` brings them back. |
+| `oc --pick` | Asks what kind of session it is, then the tools, skills and MCP servers. `oc --pick -c` or `-s ID` brings them back. |
+| `/oc` (in the chat) | Switches tools, skills, MCP servers and the role while you work. |
+| `oc tools` | Lists the [tools](#tools). `add NAME` and `remove NAME` install and delete what one needs, `check` tests that nothing was changed. |
 | `oc --profile lean` | A smaller fixed setup, with two extra agents (`desktop` and `ops`) on Tab. It fits my tools, so edit it for yours. |
 | `oc --native` | Opens `opencode-native`, the Rust preview client, if you have it. |
 | `oc ask "prompt"` | One question, answer on stdout. `strata-ask` is the same command. |
+| `oc classify "question?" "text"` | A quick yes/no, or one of your own answers with `-o`, from Qwen4 if it's loaded. For scripts. |
 | `oc image "prompt"` | Makes a picture, or changes one with `--edit FILE`. |
 | `oc video "prompt"` | Makes a short clip with sound. `--cast NAME` keeps a person the same from clip to clip. |
 | `oc setup` | Shows what pictures and clips still need. `oc setup image` or `oc setup video` gets it. |
@@ -304,7 +360,7 @@ On Omarchy there's also a bar widget. It shows the loaded model, and a click ope
 
 ### Roles
 
-You pick one with `oc --pick`. A role is a short prompt that replaces opencode's own base prompt for the build agent (the
+Each kind of session in `oc --pick` comes with a role, and `/oc` can change it. A role is a short prompt that replaces opencode's own base prompt for the build agent (the
 default one). The plan agent keeps its own.
 
 | Role | For |
@@ -401,6 +457,8 @@ the console and back with the desktop still running. The full logout is new, so 
 | `oc` asks to stop another program | Something else is using the card, like LM Studio or Ollama. It never stops them without asking. |
 | Out of memory | Close other programs that use the card, or pick a smaller model. |
 | The card gets hot | `oc guard on 71 60` |
+| `/oc` does nothing | You need opencode 2.6 or newer, and a window opened with `oc` or `oc --pick` after the update. It doesn't work with `oc --profile`. |
+| A tool won't switch on | Read the note next to it in `/oc`. For "needs", run `oc tools add NAME`. "Not here" means the project or one of your agents has permissions of its own. |
 | You want the memory back right now | `oc unload` |
 
 Something else? [Open an issue](https://github.com/Somnius/oc-local-opencode/issues) with the output of `oc status` and the
@@ -435,6 +493,7 @@ git remote set-url origin https://github.com/Somnius/oc-local-opencode.git
 | [`docs/GUIDE.md`](docs/GUIDE.md) | The easy guide: coding, questions, pictures and clips. |
 | [`docs/AI-AGENTS.md`](docs/AI-AGENTS.md) | Driving `oc` from another AI agent: commands, exit codes, HTTP, stopping a job safely. |
 | [`oc/README.md`](oc/README.md) | How the line and the unloading work, settings, limits, tests. |
+| [`oc/catalog/README.md`](oc/catalog/README.md) | How the tools are defined, if you want to add your own. |
 | [`docs/OC-SKILLS-MCP.md`](docs/OC-SKILLS-MCP.md) | Skills and MCP servers per session, with measurements. |
 | [`docs/STRATA-CONTEXT.md`](docs/STRATA-CONTEXT.md) | Bigger context windows: speed, RAM, and what went wrong. |
 | [`docs/COMPUTER-USE.md`](docs/COMPUTER-USE.md) | Computer use: every result, and what didn't work. |
@@ -448,10 +507,21 @@ To run the tests that need no graphics card, from a clone:
 python3 -I oc/tests/test_gate.py
 python3 -I oc/tests/test_gate_edge.py
 python3 -I oc/tests/test_video.py
+python3 -I oc/tests/test_menu.py       # /oc, oc --pick and the tools; needs opencode, tmux, unshare and gum
+python3 -I oc/tests/test_classify.py
 ```
 
 The charts come from `docs/img/make_charts.py`. The terminal pictures are real output from my PC.
 
 ## License
 
-MIT
+MIT, except the files that come from other projects. Each has its licence next to it in `oc/catalog/skills/`:
+
+| Part | From | Licence |
+|---|---|---|
+| `code-review` | [openai/codex](https://github.com/openai/codex), changed a little | Apache-2.0 |
+| the script in `ci-fix` | [openai/skills](https://github.com/openai/skills) | Apache-2.0 |
+| the scripts in `office` | [anthropics/skills](https://github.com/anthropics/skills) | Apache-2.0 |
+| the scripts in `sources` | [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent) | MIT |
+
+REA (MIT) and the Python packages for `office` aren't in this repo. `oc tools add` downloads them.

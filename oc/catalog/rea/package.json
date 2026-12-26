@@ -1,0 +1,7 @@
+{
+  "name": "oc-rea",
+  "private": true,
+  "dependencies": {
+    "rea-agents": "7.2.0"
+  }
+}

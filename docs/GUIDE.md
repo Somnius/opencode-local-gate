@@ -60,8 +60,20 @@ oc
 
 The first message takes 15-30 seconds while the model loads. To use another model, type `/models` inside opencode.
 
-`oc --pick` first asks what the session is for (coder, reviewer, writer, translator, researcher) and which skills it
-gets. `oc --pick -c` continues the last session with the same choices.
+`oc --pick` first asks what kind of session it is (coding, research, office files, browser...) and which tools and skills it
+gets. `oc --pick -c` continues the last session with the same choices. Type `/oc` in the window to change them at any time.
+
+`oc tools` shows the tools you can switch on. Some need a download first: `oc tools add office`.
+
+For example, a spreadsheet:
+
+```
+oc tools add office      # once
+oc --pick                # choose "office files"
+```
+
+Then ask for it: *"make report.xlsx from sales.csv, with a profit column and totals"*. All the tools are in the
+[README](../README.md#tools).
 
 ## 3. Ask one question
 

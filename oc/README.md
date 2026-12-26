@@ -190,6 +190,36 @@ Don't run both at once: `oc` will ask to stop it.
 
 ## Choosing skills and MCP servers per session
 
-`oc --pick` asks (gum) for a role (master prompt: coder, reviewer, writer, translator, researcher) and which skills and MCP servers the new session gets, and saves the choice per
-session; `oc --pick -c` or `oc --pick -s ID` brings it back without asking. `oc --profile lean` is the fixed
-alternative (a saved overlay with `desktop` and `ops` agents). Details and measurements: `docs/OC-SKILLS-MCP.md`.
+`oc --pick` asks (gum) what kind of session it is, then which tools, skills and MCP servers it gets. The choice is saved per
+session; `oc --pick -c` or `oc --pick -s ID` brings it back without asking. The choice belongs to the window: another chat opened in it runs with the same one. In the window, **`/oc`** changes it at any time: space
+switches an entry, and the model gets the change with your next message. A change of role makes it read the whole chat again.
+In a plain `oc` window `/oc` offers to close it and open the same chat with the menu.
+
+`oc tools` lists the tools and what each still needs; `oc tools add NAME` installs that: a tool's own files go to
+`~/.local/share/oc/NAME` (`oc tools remove NAME` deletes them), programs come from your package manager after a yes.
+
+| Tool | Needs |
+|---|---|
+| `code-review`, `sources` (quotes checked against the page), `context7` (library docs, online) | nothing |
+| `web-browser` | `playwright-cli` (installed with npm) |
+| `ci-fix` (failing GitHub checks) | `gh`, signed in |
+| `office` (Word, Excel, PDF) | LibreOffice, poppler, about 110 MB of its own |
+| `rea` (reverse engineering, [REA](https://www.npmjs.com/package/rea-agents) 7.2.0) | npm with Node.js 22.23.4+, 24.22.1+ or 26.12.1+, about 240 MB of its own |
+
+With `rea` on, reading a file is allowed; the shell, debuggers and anything that writes ask you first, and with `--auto` they are
+refused. "Always allow" answers of such a session are removed when it ends; one given for the shell earlier in the same project stays and still counts. It is not a sandbox: a program you agree to run has your
+rights, so open hostile files in a VM. The rules are a guard against mistakes, not a lock: a model with a free shell could edit
+its own settings. In a project whose settings, or an agent of yours, allow the shell without asking, `rea` is not offered. Don't
+switch opencode's own "accept everything" setting on in the middle of such a session: oc sees it only at the next answer.
+
+A server or skill that a project's own `opencode.json` sets cannot be switched here; the menu shows it as "set by this project".
+`oc --profile lean` is the fixed alternative (a saved overlay with `desktop` and `ops` agents). Measurements:
+`docs/OC-SKILLS-MCP.md`. How the tools are defined: `catalog/README.md`.
+
+`oc --pick` also has an optional line, "What is this session for?": skills whose name or keywords are in it move to the top of
+the list. Nothing is ticked for you and no model is asked. Your own keywords go in `~/.config/oc/skill-aliases.json`
+(`{"skill": ["phrase", ...]}`; every word of a phrase must be in the line).
+
+`oc classify "Is this about cooking?" "how long do I boil eggs"` asks the loaded Qwen4 one small question and prints `yes`, `no`,
+`unsure` or `unavailable` (exit code 4). Add `-o NAME=MEANING` twice or more for your own answers, `--json` for the
+probabilities. It never loads a model: with Qwen4 not loaded it says `unavailable`.

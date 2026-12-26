@@ -1,66 +1,56 @@
 #!/usr/bin/env python3
-"""oc --pick helper: choose which skills and MCP servers an opencode session gets, and remember it per session.
+"""oc --pick helper: choose a role, tools, skills and MCP servers for an opencode session, and remember the choice.
 
-  oc-pick.py new OUT.json              ask role (master prompt), skills, MCP (gum); write an opencode config overlay to OUT.json
-  oc-pick.py resume SESSION OUT.json   copy the saved choice of SESSION to OUT.json; exit 3 if none saved
-  oc-pick.py save SESSION OUT.json     remember OUT.json as the choice of SESSION
-  oc-pick.py last DIR                  print the id of the newest opencode session in DIR (for oc -c)
-  oc-pick.py since DIR EPOCH_MS        print the id of the earliest session in DIR created at or after EPOCH_MS that has
-                                       no saved choice yet (two oc --pick in one folder each get their own)
+  oc-pick.py new OUT               ask (gum) and write the config overlay OUT
+  oc-pick.py resume SESSION OUT    the saved choice of SESSION; exit 3 if none saved
+  oc-pick.py asis OUT              what a plain session has: opencode's own prompt, every skill and server on
+  oc-pick.py last DIR              print the id of the newest opencode session in DIR (for oc -c)
+  oc-pick.py end OUT               the window closed: delete its files and, after REA, its "Allow always" answers
+  oc-pick.py sweep                 the same for windows that were killed
+  oc-pick.py fixed                 print the rules for OPENCODE_CONFIG_CONTENT
+For the /oc menu, answers in JSON:
+  oc-pick.py menu OUT [SESSION]    the rows
+  oc-pick.py set OUT KIND ID on|off [SESSION]    switch one; KIND is tools, skills, mcp or role
+  oc-pick.py check OUT [SESSION]   put OUT back if something else changed it; save it for SESSION
 
-Skills are found where opencode finds them (global and project .opencode/.claude/.agents skill folders); the id is
-the folder name. MCP servers come from ~/.config/opencode/opencode.json. Nothing chosen = nothing extra visible.
+OC_AUTO=1 means the session runs with --auto, --yolo or the like: everything that would ask is refused instead. The rest is in oc_session.py.
 """
 import json, os, shutil, subprocess, sys
 from pathlib import Path
 
-HOME = Path.home()
-STATE = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "oc" / "session-picks"
-CONFS = [HOME / ".config/opencode/opencode.json", HOME / ".config/opencode/opencode.jsonc"]
-PROMPTS = HOME / ".config/oc/prompts"
-DEFAULT_ROLE = "coder"
-# skills ticked by default per role; a role not listed here starts with none ticked. opencode shows risk-kiss-plan
-# with the name "plan", so models ask for either id: both start ticked (only the ones installed are listed)
-ROLE_SKILLS = {"coder": {"code-smells", "risk-kiss-plan", "plan", "functional-design", "opencode"},
-               "reviewer": {"code-smells"}, "opencode-default": {"code-smells", "risk-kiss-plan", "plan", "opencode"}}
-BUILTIN = ["opencode", "report"]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import oc_match, oc_session as S
+
+ALIASES = [S.LIB / "skill-aliases.json", S.CONF / "oc/skill-aliases.json"]   # yours wins per skill
+# What a new session starts from: (role, ticked). Skills and tools that are not installed are left out.
+# opencode shows risk-kiss-plan with the name "plan", so models ask for either id: both start ticked.
+CODER = {"code-smells", "risk-kiss-plan", "plan", "functional-design", "opencode"}
+PRESETS = {"coding": ("coder", CODER), "code review": ("reviewer", {"code-smells", "code-review"}),
+           "research": ("researcher", {"sources"}), "writing": ("writer", set()), "translation": ("translator", set()),
+           "office files": (S.PLAIN, {"office"}), "browser": (S.PLAIN, {"web-browser"}),
+           "reverse engineering": (S.PLAIN, {"rea"}), "plain opencode": (S.PLAIN, CODER)}
 
 
-def skill_ids(cwd: Path):
-    roots = [HOME / ".config/opencode/skills", HOME / ".claude/skills", HOME / ".agents/skills"]
-    d = cwd.resolve()
-    for p in [d, *d.parents]:
-        roots += [p / ".opencode/skills", p / ".claude/skills", p / ".agents/skills"]
-    ids = set(BUILTIN)
-    for r in roots:
-        if r.is_dir():  # skill folders are often symlinks, so follow them (rglob does not)
-            for dp, dns, fns in os.walk(r, followlinks=True):
-                if "SKILL.md" in fns:
-                    ids.add(Path(dp).name); dns.clear()
-                elif dp.count(os.sep) - str(r).count(os.sep) >= 3:
-                    dns.clear()
-    return sorted(ids)
-
-
-def mcp_servers():
-    import re
-    d = None
-    for c in CONFS:
-        try:  # .jsonc: drop // and /* */ comments and trailing commas (good enough for opencode configs)
-            t = c.read_text()
-            t = re.sub(r'("(?:\\.|[^"\\])*")|//[^\n]*|/\*.*?\*/', lambda m: m.group(1) or "", t, flags=re.S)
-            d = json.loads(re.sub(r",(\s*[}\]])", r"\1", t)); break
-        except (OSError, ValueError):
-            continue
-    if not isinstance(d, dict):
+def suggest(text, files):
+    """Up to 5 skill ids that match the request, best first. Keywords only, no model."""
+    try:
+        al = {}
+        for a in ALIASES:
+            al.update(oc_match.load_aliases(a))
+        return [s for s, _ in oc_match.rank(text, {i: oc_match.describe(f) if f else "" for i, f in files.items()}, al)[:5]]
+    except Exception as e:          # a hint only: it must never stop the session from starting
+        print(f"no suggestions: {e!r}", file=sys.stderr)
         return []
-    m = d.get("mcp") or {}
-    return sorted((m.get("servers") or m).keys())
 
 
-def roles():
-    names = sorted(f.stem for f in PROMPTS.glob("*.md")) if PROMPTS.is_dir() else []
-    return names + ["opencode-default"]
+def ask_goal():
+    """One optional line; Enter alone or Esc skips it, Ctrl+C cancels."""
+    r = subprocess.run(["gum", "input", "--header", "What is this session for? (optional, Enter skips)",
+                        "--placeholder", "e.g. fix the login form and add a test for it", "--char-limit", "300"],
+                       stdout=subprocess.PIPE, text=True)
+    if r.returncode == 130:
+        sys.exit("cancelled")
+    return r.stdout.strip() if r.returncode == 0 else ""
 
 
 def need_gum():
@@ -88,17 +78,51 @@ def gum(header, items, selected):
     return [x for x in r.stdout.splitlines() if x]
 
 
-def overlay(role, skills, servers, all_servers):
-    perms = [{"action": "skill", "resource": "*", "effect": "deny"}]
-    perms += [{"action": "skill", "resource": s, "effect": "allow"} for s in skills]
-    perms += [{"action": f"{s}_*", "resource": "*", "effect": "deny"} for s in all_servers if s not in servers]
-    perms += [{"action": a, "resource": "*", "effect": "deny"} for a in ("generate_image", "generate_video", "classify")]
-    o = {"$schema": "https://opencode.ai/config.json", "permissions": perms,
-         "oc_pick": {"role": role, "skills": skills, "mcp": servers}}
-    f = PROMPTS / f"{role}.md"
-    if f.is_file():  # the role's master prompt replaces opencode's base prompt for the build agent
-        o["agents"] = {"build": {"system": f.read_text()}}
-    return o
+def presets():
+    """Presets whose role is installed, then your own role prompts."""
+    have = S.roles()
+    p = {n: v for n, v in PRESETS.items() if v[0] in have}
+    used = {r for r, _ in PRESETS.values()}
+    return {**p, **{r: (r, set()) for r in have if r not in used}}
+
+
+def install(ids):
+    """Offer to install what the ticked tools still need, here in the terminal."""
+    exe = S.LIB / "oc-tools.py"
+    cat = S.catalog()
+    for i in [i for i in ids if S.missing(cat[i])]:
+        subprocess.run([str(exe), "add", i])
+    return [i for i in ids if not S.missing(cat[i])]
+
+
+def new(out):
+    cwd = Path.cwd()
+    need_gum()
+    pr = presets()
+    first = next(iter(pr))
+    role, on = pr[gum_one("What kind of session?", list(pr), first)]
+    none = {"role": role, "skills": [], "mcp": [], "tools": []}
+    rows = [r for r in S.rows(none, cwd) if r["kind"] != "role" and not r["note"].startswith(("changed", "set by"))]
+    # gum splits --selected at commas, so a label has none
+    tools = {f"{r['id']}  ({r['note'] or r['about']})".replace(",", " ·"): r["id"] for r in rows if r["kind"] == "tools"}
+    goal = ask_goal()
+    files = S.skill_files(cwd)
+    top = suggest(goal, files) if goal else []
+    ids = [r["id"] for r in rows if r["kind"] == "skills"]
+    top = [s for s in top if s in ids]
+    sk = top + [s for s in ids if s not in top]
+    t = [tools[x] for x in gum("Tools for this session (x switches, enter goes on)", list(tools), [k for k, v in tools.items() if v in on])]
+    head = f"Skills for this session{'; the first ' + str(len(top)) + ' match your line' if top else ''}"
+    skills = gum(head, sk, [s for s in sk if s in on])
+    servers = gum("MCP servers for this session", [r["id"] for r in rows if r["kind"] == "mcp"], [])
+    return S.start(out, {"role": role, "skills": skills, "mcp": servers, "tools": install(t)}, cwd)
+
+
+def told(what, res):
+    c, gone = res
+    print(f"{what}: role {c['role']} | " + " | ".join(f"{k} {', '.join(c[k]) or 'none'}" for k in ("tools", "skills", "mcp")), file=sys.stderr)
+    if gone:
+        print(f"not available any more, left out: {', '.join(gone)}", file=sys.stderr)
 
 
 def sessions(cwd):
@@ -112,37 +136,72 @@ def sessions(cwd):
     return [s for s in rows if s.get("directory") == here]
 
 
+def answer(f):
+    """Run f and print its answer as JSON; the menu shows "error"."""
+    try:
+        print(json.dumps(f()))
+    except S.Refused as e:
+        print(json.dumps({"error": str(e)}))
+    except Exception as e:
+        print(json.dumps({"error": f"{type(e).__name__}: {e}"}))
+    return 0
+
+
+def menu(out, session=None):
+    with S.locked():
+        msg = S.repair(out, session)
+        c = S.current(out, session)
+    return {"rows": S.rows(c, c["cwd"]), "message": msg}
+
+
+def switch(out, kind, name, state, session=None):
+    c, msg = S.change(out, kind, name, state == "on", session)
+    return {"rows": S.rows(c, c["cwd"]), "message": msg}
+
+
+def check(out, session=None):
+    with S.locked():
+        msg = S.repair(out, session)
+        if session:                     # what this chat runs with now, also after a change of chat in the window
+            S.save(session, S.current(out, session))
+    return {"message": msg}
+
+
 def main(a):
-    if a[:1] == ["new"] and len(a) == 2:
-        cwd = Path.cwd()
-        need_gum()
-        sk, sv, rl = skill_ids(cwd), mcp_servers(), roles()
-        role = gum_one("Role (master prompt) for this session", rl, DEFAULT_ROLE if DEFAULT_ROLE in rl else rl[-1])
-        on = ROLE_SKILLS.get(role, set())
-        skills = gum("Skills for this session (space toggles, enter confirms)", sk, [s for s in sk if s in on])
-        servers = gum("MCP servers for this session", sv, [])
-        Path(a[1]).write_text(json.dumps(overlay(role, skills, servers, sv), indent=1))
-        print(f"role: {role} | skills: {', '.join(skills) or 'none'} | mcp: {', '.join(servers) or 'none'}", file=sys.stderr)
-    elif a[:1] == ["resume"] and len(a) == 3:
-        f = STATE / f"{a[1]}.json"
-        if not f.is_file():
+    n, cmd = len(a), a[0] if a else ""
+    if cmd == "new" and n == 2:
+        told("this session", new(a[1]))
+    elif cmd == "resume" and n == 3:
+        try:
+            c = S.load_saved(a[1])
+        except S.Refused as e:
+            sys.exit(str(e))
+        if not c:
             return 3
-        Path(a[2]).write_text(f.read_text())
-        p = json.loads(f.read_text()).get("oc_pick", {})
-        print(f"restored: role {p.get('role', '?')} | skills {', '.join(p.get('skills', [])) or 'none'} | mcp {', '.join(p.get('mcp', [])) or 'none'}",
-              file=sys.stderr)
-    elif a[:1] == ["save"] and len(a) == 3:
-        STATE.mkdir(parents=True, exist_ok=True)
-        (STATE / f"{a[1]}.json").write_text(Path(a[2]).read_text())
-    elif a[:1] == ["last"] and len(a) == 2:
+        told("restored", S.start(a[2], c, Path.cwd()))
+    elif cmd == "asis" and n == 2:
+        cwd = Path.cwd()
+        S.start(a[1], {"role": S.PLAIN, "skills": S.skill_ids(cwd), "tools": [],
+                       "mcp": [k for k, d in S.global_servers().items() if S.is_on(d)]}, cwd)
+    elif cmd == "last" and n == 2:
         s = sessions(a[1])
         if not s:
             return 3
         print(max(s, key=lambda x: x.get("updated", 0))["id"])
-    elif a[:1] == ["since"] and len(a) == 3:
-        new = [s for s in sessions(a[1]) if s.get("created", 0) >= int(a[2]) and not (STATE / f"{s['id']}.json").exists()]
-        if new:
-            print(min(new, key=lambda x: x.get("created", 0))["id"])
+    elif cmd == "end" and n == 2:
+        k = S.end(a[1])
+        if k:
+            print(f"removed {k} \"Allow always\" answers of this session", file=sys.stderr)
+    elif cmd == "sweep" and n == 1:
+        return 0 if S.sweep() else 1
+    elif cmd == "fixed" and n == 1:
+        print(json.dumps(S.fixed_rules()))
+    elif cmd == "menu" and n in (2, 3):
+        return answer(lambda: menu(*a[1:]))
+    elif cmd == "set" and n in (5, 6) and a[2] in S.KINDS and a[4] in ("on", "off"):
+        return answer(lambda: switch(*a[1:]))
+    elif cmd == "check" and n in (2, 3):
+        return answer(lambda: check(*a[1:]))
     else:
         print(__doc__, file=sys.stderr)
         return 2

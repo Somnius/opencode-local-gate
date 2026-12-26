@@ -1,0 +1,22 @@
+{
+  "code-smells": ["code review", "review the code", "review the diff", "review my changes", "refactor", "code quality", "clean up the code", "έλεγχος κώδικα"],
+  "risk-kiss-plan": ["plan", "roadmap", "σχέδιο", "πλάνο"],
+  "plan": ["roadmap", "σχέδιο", "πλάνο"],
+  "functional-design": ["functional programming", "pure functions", "immutability"],
+  "sicp": ["reduce complexity", "abstraction"],
+  "opencode": ["opencode config", "opencode plugin", "opencode settings"],
+  "omarchy": ["hyprland", "waybar", "omarchy theme", "desktop theme", "wallpaper", "keybinding", "terminal font", "hyprland window", "lock screen", "night light"],
+  "omarchy-make-plugin": ["bar widget", "quickshell", "qml", "omarchy plugin", "omarchy widget"],
+  "omarchy-make-theme": ["new theme", "make a theme", "making a theme", "color palette"],
+  "omarchy-make-app": ["qt app", "desktop app"],
+  "omarchy-make-game": ["make a game", "making a game", "browser game", "three.js", "παιχνίδι"],
+  "omarchy-diagnose-crash": ["crashed", "coredump", "core dump", "segfault"],
+  "omarchy-contribute": ["omarchy bug", "omarchy issue", "omarchy pull request"],
+  "local-computer-use": ["computer use", "click the button", "holo", "gui app"],
+  "pdf": ["pdf"],
+  "docx": ["word document", "word file", "docx", "έγγραφο word"],
+  "xlsx": ["excel", "spreadsheet", "xlsx", "υπολογιστικό φύλλο"],
+  "pptx": ["powerpoint", "slides", "pptx", "slide deck", "παρουσίαση"],
+  "deep-research": ["deep research", "do research", "research report", "έρευνα"],
+  "skill-creator": ["create a skill", "new skill", "write a skill", "writing a skill"]
+}
