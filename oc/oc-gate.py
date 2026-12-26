@@ -18,6 +18,8 @@ responses, embeddings, infill, rerank, images/generations, images/edits or video
   queue and does not wait for IDLE_RELEASE: it gets the gate as soon as the holder has nothing in flight, so it
   runs between a coding session's model turns, never in the middle of one. Send it with `x-oc-oneshot: 1` so the
   coding session gets the gate straight back.
+- A chat request with `x-oc-only-loaded: MODEL` (oc classify) never loads or swaps a model: once it has the gate, it goes
+  straight to that model's engine if the model is loaded and ready, and gets a 409 otherwise.
 - MAX_HOLD (default 1800 s): if other sessions are waiting and the holder has held the gate this long, the gate is
   handed over as soon as the holder has nothing in flight, so one session cannot starve the others.
 - Only one request is forwarded at a time even inside the holding session (the backend serves one anyway).
@@ -270,8 +272,24 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     pass
                 return
 
-    def _forward(self, body):
-        conn = http.client.HTTPConnection(UPSTREAM.hostname, UPSTREAM.port or 80, timeout=UPSTREAM_TIMEOUT)
+    def _engine_of(self, model):
+        """Address of the engine that runs `model` now, or None. Past llama-swap, which would load a model that is gone."""
+        conn = http.client.HTTPConnection(UPSTREAM.hostname, UPSTREAM.port or 80, timeout=3)
+        try:
+            conn.request("GET", "/running")
+            for m in json.loads(conn.getresponse().read(1 << 20))["running"]:
+                if m["model"] == model and m["state"] == "ready":
+                    u = urllib.parse.urlsplit(m["proxy"])
+                    ok = u.scheme == "http" and u.hostname in ("127.0.0.1", "localhost") and u.port
+                    return u if ok and u.port not in (UPSTREAM.port, self.server.server_port) else None   # an engine, not us
+        except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError) as e:
+            log(f"could not ask llama-swap what is loaded: {e!r}")
+        finally:
+            conn.close()
+        return None
+
+    def _forward(self, body, to=UPSTREAM):
+        conn = http.client.HTTPConnection(to.hostname, to.port or 80, timeout=UPSTREAM_TIMEOUT)
         headers = {k: v for k, v in self.headers.items() if k.lower() not in HOP}
         if body is not None:
             headers["content-length"] = str(len(body))
@@ -288,7 +306,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.close_connection = True
                 return
             except (OSError, http.client.HTTPException) as e:
-                self._json(502, {"error": {"message": f"oc-gate: upstream {UPSTREAM.geturl()} failed: {e}"}})
+                self._json(502, {"error": {"message": f"oc-gate: upstream {to.geturl()} failed: {e}"}})
                 return
             no_body = self.command == "HEAD" or r.status in (204, 304) or 100 <= r.status < 200
             chunked = r.getheader("content-length") is None and not no_body
@@ -363,7 +381,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         try:
             if time.time() - t0 > 1:
                 log(f"{sid} waited {time.time() - t0:.1f}s")
-            self._forward(body)
+            only = self.headers.get("x-oc-only-loaded")
+            to = self._engine_of(only) if only is not None else UPSTREAM
+            if to is None:
+                self._json(409, {"error": {"message": f"oc-gate: {only} is not loaded"}})
+            else:
+                self._forward(body, to)
         finally:
             GATE.release(sid, oneshot=self.headers.get("x-oc-oneshot") == "1",
                          priority=self.headers.get("x-oc-priority") == "1")
@@ -373,6 +396,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 class Server(http.server.ThreadingHTTPServer):
     daemon_threads = True
+
+    if os.name == "nt":     # Windows lets a second gate take a port that is in use, unless the first one forbids it
+        allow_reuse_address = False
+
+        def server_bind(self):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            super().server_bind()
 
 
 if __name__ == "__main__":

@@ -1,0 +1,4 @@
+# file  sha256  url : what goes into the Windows setup. A new version means a new line here, checked by hand.
+python.zip 7a81e95e5d28752c0a22b3eb6511738ce22749c78d58785bcd41678477b1be50 https://www.python.org/ftp/python/3.15.3/python-3.15.3-embed-amd64.zip
+llama-swap.zip 8f9c9ce6a1890f8f9d5d60a313d7f97002a9fd17f2e63c998235dcc5ce2a5d4c https://github.com/mostlygeek/llama-swap/releases/download/v284/llama-swap_284_windows_amd64.zip
+distlib.whl 5ecb9de421959c555a9c322614685c4584c5875030047663ae54042ffca80a61 https://files.pythonhosted.org/packages/1d/d5/c1a09b870fda9602ec8fd697dbf9db64c326221326739df18e40dc3c8e25/distlib-0.4.5-py2.py3-none-any.whl

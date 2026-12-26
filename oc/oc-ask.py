@@ -12,10 +12,11 @@ model is unloaded after the last user, like an opencode session). It queues behi
 import argparse, json, os, sys, time, urllib.error, urllib.request
 
 GATE = os.environ.get("OC_GATE", "http://127.0.0.1:6262")
+NAME = os.environ.get("OC_ASK_NAME", "strata-ask")      # the command the user typed
 
 
 def main():
-    p = argparse.ArgumentParser(prog="strata-ask", description="Ask the local model one question through oc-gate.")
+    p = argparse.ArgumentParser(prog=NAME, description="Ask the local model one question through oc-gate.")
     p.add_argument("prompt", nargs="*")
     p.add_argument("-m", "--model", default=os.environ.get("STRATA_ASK_MODEL", "strata-qwen4"))
     p.add_argument("-s", "--system")
@@ -27,7 +28,11 @@ def main():
 
     prompt = " ".join(a.prompt)
     if not sys.stdin.isatty():
-        extra = sys.stdin.read()
+        raw = sys.stdin.buffer.read()
+        try:
+            extra = raw.decode("utf-8-sig")
+        except UnicodeDecodeError:      # on Windows an old text file, in the system's own code page
+            extra = raw.decode("mbcs" if os.name == "nt" else "utf-8", "replace")
         if extra.strip():
             prompt = f"{prompt}\n\n{extra}" if prompt else extra
     if not prompt.strip():
@@ -48,10 +53,10 @@ def main():
         with urllib.request.urlopen(req, timeout=a.timeout) as r:
             d = json.load(r)
     except urllib.error.HTTPError as e:
-        print(f"strata-ask: HTTP {e.code}: {e.read().decode(errors='replace')[:500]}", file=sys.stderr)
+        print(f"{NAME}: HTTP {e.code}: {e.read().decode(errors='replace')[:500]}", file=sys.stderr)
         return 1
     except Exception as e:
-        print(f"strata-ask: {type(e).__name__}: {e}", file=sys.stderr)
+        print(f"{NAME}: {type(e).__name__}: {e}", file=sys.stderr)
         return 1
     if a.json:
         print(json.dumps(d, indent=2))
@@ -59,7 +64,7 @@ def main():
     try:
         text = d["choices"][0]["message"].get("content") or ""
     except (KeyError, IndexError, TypeError):
-        print(f"strata-ask: unexpected response: {json.dumps(d)[:500]}", file=sys.stderr)
+        print(f"{NAME}: unexpected response: {json.dumps(d)[:500]}", file=sys.stderr)
         return 1
     print(text.strip())
     u = d.get("usage") or {}
@@ -69,4 +74,7 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)

@@ -69,7 +69,7 @@ second window would cut in halfway through the first one's task. You can [change
 
 | | What I use | Notes |
 |---|---|---|
-| **System** | Arch with Omarchy | The installer installs packages on Arch and Omarchy. On other systems it lists what to get. x86_64 and systemd only. |
+| **System** | Arch with Omarchy | The installer installs packages on Arch and Omarchy. On other systems it lists what to get. x86_64 and systemd only. There's also a [test version for Windows](#windows-test-version). |
 | **Graphics card** | RTX 4080 SUPER, 16 GB | NVIDIA. The shipped settings are for 16 GB. I haven't tried AMD or Intel cards. |
 | **RAM** | 64 GB | About 52 GB is in use, everything included, with the default model loaded. With less than 48 GB, use a smaller model on llama.cpp. |
 | **Programs** | **opencode 2.6 or newer**, llama-swap, Python 3, `gum` for `--pick`, `zenity` for `oc gui` and `oc tty` | Check `opencode --version` yourself: Arch's own package was still 2.4.3 in December 2026. The installer only checks that it's there. Newer ones are at [opencode.ai](https://opencode.ai). |
@@ -164,6 +164,20 @@ Without this step `oc` opens opencode on whatever model it used before.
 
 **No Strata?** Change the top line to your model, for example `"model": "local/qwen3.8-27b"`. For `oc ask`, add
 `export STRATA_ASK_MODEL=qwen3.8-27b` to your `~/.bashrc`.
+
+### Windows (test version)
+
+There's a setup for 64-bit Windows 10 and 11 on the [0.4.0-beta.1 page](https://github.com/Somnius/oc-local-opencode/releases/tag/v0.4.0-beta.1).
+**I haven't run it on a PC with a real graphics card yet**, only in a Windows 11 virtual machine with a tiny model on the processor.
+If you try it, please [tell me how it went](https://github.com/Somnius/oc-local-opencode/issues).
+
+1. Get [opencode](https://opencode.ai) 2.6 or newer, a [llama.cpp build for Windows](https://github.com/ggml-org/llama.cpp/releases)
+   and a model as a `.gguf` file. For an NVIDIA card, take the `win-cuda` zip and the matching `cudart` zip and unpack both into one folder.
+2. Run the setup. It installs for you only and needs no administrator rights. It isn't signed, so Windows may warn about it.
+3. Open a new terminal, type `oc model add` and give it `llama-server.exe` and the `.gguf`. After that it's `oc`, in any folder.
+
+It has `oc`, `oc ask`, `oc model`, `oc status`, `oc unload`, `oc stop` and `oc log`. Pictures, video, `--pick`, computer use and the
+bar widget are only in the Linux version for now.
 
 ## Your first session
 

@@ -9,7 +9,8 @@ mkdir "$t/oc-local-opencode"
 parts=(oc cu docs examples README.md LICENSE)
 git -C "$src" ls-files --error-unmatch -- "${parts[@]}" >/dev/null || { echo "BUILD STOPPED: a part is not tracked in $src" >&2; exit 1; }
 git -C "$src" diff --stat --exit-code HEAD -- "${parts[@]}" >&2 || { echo "BUILD STOPPED: uncommitted changes above in $src; commit them first" >&2; exit 1; }
-git -C "$src" ls-files -z -- "${parts[@]}" | tar -C "$src" --null -T - -cf - | tar -x -C "$t/oc-local-opencode"
+# oc/win is the Windows version: not in the Linux installer
+git -C "$src" ls-files -z -- "${parts[@]}" ':!oc/win' | tar -C "$src" --null -T - -cf - | tar -x -C "$t/oc-local-opencode"
 "$here/privacy-sweep.sh" "$t" "$here/installer-head.sh" || { echo "SWEEP FAILED: private-looking data above; nothing built" >&2; exit 1; }
 f="$out/oc-local-opencode-$v.run"
 sed "s/@VERSION@/$v/" "$here/installer-head.sh" > "$f"

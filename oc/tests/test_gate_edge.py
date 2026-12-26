@@ -132,6 +132,35 @@ if __name__ == "__main__":
     check("E9 a clip request queues and frees the gate", order() == ["A0", "A1", "A2", "vid"] and holder is None, (order(), holder))
     g.terminate(); g.wait()
 
+    # E10: x-oc-only-loaded goes straight to the engine of a loaded model, and is refused (never forwarded) otherwise
+    import http.client
+    eng = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Bad); threading.Thread(target=eng.serve_forever, daemon=True).start()
+    RUN = {"v": []}; HIT = []
+    def running(self):
+        HIT.append(self.server.server_port); b = json.dumps({"running": RUN["v"]}).encode()
+        self.send_response(200); self.send_header("content-length", str(len(b))); self.end_headers(); self.wfile.write(b)
+    old_get, Bad.do_GET = Bad.do_GET, running; old_post = Bad.do_POST
+    def seen(self): HIT.append(("post", self.server.server_port)); return old_post(self)
+    Bad.do_POST = seen
+    def only(sid="C", model="m"):
+        HIT.clear(); c = http.client.HTTPConnection("127.0.0.1", T.GATE_PORT, timeout=10)
+        c.request("POST", "/v1/chat/completions", json.dumps({"tag": "c", "dur": 0.05}), {"x-opencode-session": sid, "x-oc-oneshot": "1", "x-oc-priority": "1", "x-oc-only-loaded": model})
+        r = c.getresponse(); r.read(); c.close(); return r.status, [h[1] for h in HIT if isinstance(h, tuple)]
+    g = start_gate(idle=8, maxhold=600); reset(); at = f"http://127.0.0.1:{eng.server_port}"; got = []
+    for v in ([], [{"model": "x", "state": "ready", "proxy": at}], [{"model": "m", "state": "starting", "proxy": at}], [{"model": "m", "state": "ready", "proxy": "http://192.0.2.1:80"}], ["odd"], None):
+        RUN["v"] = v; got.append(only())
+    check("E10 not loaded: 409 and nothing is forwarded", got == [(409, [])] * 6, got)
+    got = [only(model="")]
+    for port in (T.GATE_PORT, T.UP_PORT):
+        RUN["v"] = [{"model": "m", "state": "ready", "proxy": f"http://127.0.0.1:{port}"}]; got.append(only())
+    check("E10 an empty name, the gate or llama-swap as the engine: 409", got == [(409, [])] * 3, got)
+    check("E10 the gate is free after a refusal", status()["holder"] is None and not status()["in_flight"], status())
+    RUN["v"] = [{"model": "m", "state": "ready", "proxy": at}]; got = only()
+    check("E10 loaded: straight to its engine", got == (200, [eng.server_port]), (got, eng.server_port))
+    eng.shutdown(); eng.server_close(); got = only()
+    check("E10 the engine left in between: 502, llama-swap is not asked", got == (502, []), got)
+    Bad.do_GET, Bad.do_POST = old_get, old_post; g.terminate(); g.wait()
+
     bad = sum(not ok for _, ok in T.RESULTS)
     print(f"\n{len(T.RESULTS) - bad}/{len(T.RESULTS)} passed")
     sys.exit(1 if bad else 0)
